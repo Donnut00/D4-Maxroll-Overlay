@@ -2,6 +2,12 @@
 
 Overlay sempre in primo piano per **Diablo IV** che mostra [maxroll.gg](https://maxroll.gg/d4/tierlists) senza fare alt-tab. Pensato per essere usato con trackpad/giroscopio dello Steam Controller (emulazione mouse via Steam Input).
 
+## Download (per chi vuole solo usarlo)
+1. Vai nella pagina [Releases](https://github.com/Donnut00/D4-Maxroll-Overlay/releases/latest) e scarica `D4MaxrollOverlay-win32-x64-<versione>.zip`.
+2. Estrai lo zip in una cartella (per esempio `C:\Giochi\D4MaxrollOverlay`) e avvia `D4MaxrollOverlay.exe`. Se vuoi, crea un collegamento sul Desktop.
+3. L'exe non è firmato: alla prima apertura Windows SmartScreen può mostrare «PC protetto da Windows». Clicca **Ulteriori informazioni → Esegui comunque**.
+4. Imposta Diablo IV in **Finestra a schermo intero** e configura il controller come descritto in [Steam Controller / Steam Input](#steam-controller--steam-input).
+
 ## Requisiti
 - Windows 10/11, Node.js ≥22.12 e npm (solo per sviluppo; l'exe impacchettato non li richiede). Verificato con Node 24 e npm 11.
 - **Diablo IV in modalità "Finestra a schermo intero" (borderless).** L'overlay NON può apparire sopra lo schermo intero esclusivo.
@@ -48,16 +54,20 @@ Per modificare il file a mano, aprilo dal tray, chiudi l'app, salva il file e ri
 ## Steam Controller / Steam Input
 > I passaggi sono **indicativi**: nomi dei menu e opzioni possono variare tra versioni di Steam.
 
-**(a) Layout di Diablo IV** – In Steam: Diablo IV → Gestisci → Configurazione controller. Crea un **Action Layer** chiamato `Overlay`, attivato da un tasto (es. pressione lunga di un pulsante posteriore, oppure click di un trackpad) che:
-- invia **Ctrl+Shift+M** (apre l'overlay);
-- trackpad destro = **Mouse**; giroscopio = **Mouse** (attivazione "tocco trackpad destro" oppure sempre attivo);
-- grilletto destro = **click sinistro**, grilletto sinistro = **click destro**;
-- trackpad sinistro = **Rotella (Scroll Wheel)**;
+Quando l'overlay è in primo piano, Steam smette di usare il layout di Diablo IV e passa al **Desktop Layout**. Per questo lo stesso tasto va impostato in **entrambi** i layout. Non servono layer.
+
+Con Diablo IV in primo piano arrivano all'overlay solo le combinazioni con modificatori (Ctrl+Shift+…): i tasti singoli vengono bloccati dal gioco.
+
+**1. Layout di Diablo IV (apre l'overlay)** – Steam → Library → Diablo IV → icona controller → **Edit Layout**. Su un tasto libero (es. un tasto posteriore R4): **Keyboard → Left Ctrl**, poi ingranaggio → **Add Extra Command → Left Shift**, poi **Add Extra Command → M**.
+
+**2. Desktop Layout (chiude l'overlay + mouse)** – Steam → **Settings → Controller → Non-Game Controller Layouts → Desktop Layout → Edit**:
+- stesso tasto posteriore = **Left Ctrl + Left Shift + M** (chiude l'overlay e restituisce il focus a Diablo IV);
+- trackpad destro = **Mouse**; giroscopio = **As Mouse** (attivazione *Right Pad Touch* oppure *Always On*);
+- grilletto destro = **Left Click**, grilletto sinistro = **Right Click**;
+- trackpad sinistro = **Scroll Wheel** (oppure *Directional Pad* con Su/Giù = *Mouse → Scroll Up/Down*);
 - dorsali = **Ctrl+Shift+B / Ctrl+Shift+F** (indietro/avanti).
 
-Ripremere il tasto rimuove il layer e reinvia **Ctrl+Shift+M** (chiude l'overlay e restituisce il gioco).
-
-**(b)** Se, quando il focus passa all'overlay, Steam applica la **Configurazione Desktop** invece del layout del gioco, imposta le stesse associazioni mouse anche lì (Steam → Impostazioni → Controller → Configurazione desktop). In alternativa aggiungi `D4MaxrollOverlay.exe` come **gioco non-Steam** con un proprio layout mouse.
+Uso: in gioco premi il tasto → l'overlay si apre e il controller diventa un mouse; ripremi → l'overlay si chiude e torni a Diablo IV. Se Diablo IV è su Battle.net, aggiungilo a Steam come gioco non-Steam e avvialo da Steam, altrimenti il layout del gioco non viene applicato.
 
 ## Limitazioni
 - Non funziona sopra lo schermo intero esclusivo.
