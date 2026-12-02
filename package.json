@@ -1,7 +1,7 @@
 {
   "name": "d4-maxroll-overlay",
   "productName": "D4MaxrollOverlay",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Overlay always-on-top per Diablo IV che naviga maxroll.gg",
   "main": "src/main.js",
   "scripts": {
