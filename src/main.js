@@ -10,6 +10,8 @@ const { isHttpUrl } = require('./domain/web-url');
 const { HOME_URL, bounded, parseConfigText, normalizeConfig, chooseStartUrl } = require('./domain/overlay-config');
 const { MIN_WIDTH, MIN_HEIGHT, rightPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
 const { decodeNavCommand, decodePanelCommand, decodeResizeCommand } = require('./domain/ipc-command');
+const { shouldRetryFocus } = require('./domain/game-window-match');
+const { initWin32 } = require('./win32-game-window');
 const TOOLBAR_FILE = path.join(__dirname, 'toolbar.html');
 const TOOLBAR_URL = pathToFileURL(TOOLBAR_FILE).href;
 const GRIP_FILE = path.join(__dirname, 'resize-grip.html');
@@ -43,7 +45,7 @@ const PARTITION = SMOKE ? 'maxroll-smoke' : 'persist:maxroll';
 
 let cfgPath, cfg;
 let win, toolbar, content, grip, tray;
-let resizeDrag, pendingStartUrl, focusRetry;
+let resizeDrag, pendingStartUrl;
 let clickThrough = false, saveTimer = null, quitting = false;
 let adblockStatus = 'off', adblockSource = null, blocker, blockerLoadedAt = 0, blockedCount = 0, stateTimer = null;
 let recoveryHotkey = false, panelH = 0;
@@ -68,74 +70,18 @@ function saveNow() {
 }
 function save() { if (!SMOKE && !quitting) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 500); } }
 
-// ---------- Diablo IV focus (koffi) ----------
-let u32 = null;
-function initWin32() {
-  try {
-    const koffi = require('koffi');
-    const lib = koffi.load('user32.dll');
-    const WNDENUMPROC = koffi.proto('int __stdcall WNDENUMPROC(void* h, intptr_t param)');
-    u32 = {
-      EnumWindows: lib.func('EnumWindows', 'int', [koffi.pointer(WNDENUMPROC), 'intptr_t']),
-      IsWindowVisible: lib.func('int __stdcall IsWindowVisible(void* h)'),
-      GetWindowTextW: lib.func('int __stdcall GetWindowTextW(void* h, void* text, int length)'),
-      keybd_event: lib.func('void __stdcall keybd_event(uint8_t key, uint8_t scan, uint32_t flags, uintptr_t extra)'),
-      FindWindowW: lib.func('void* __stdcall FindWindowW(const char16_t* cls, const char16_t* name)'),
-      SetForegroundWindow: lib.func('bool __stdcall SetForegroundWindow(void* h)'),
-      ShowWindow: lib.func('bool __stdcall ShowWindow(void* h, int cmd)'),
-      IsIconic: lib.func('bool __stdcall IsIconic(void* h)'),
-      GetWindowRect: null,
-    };
-    try {
-      const RECT = koffi.struct('RECT', { left: 'int', top: 'int', right: 'int', bottom: 'int' });
-      u32.GetWindowRect = lib.func('bool __stdcall GetWindowRect(void* h, _Out_ RECT* r)');
-    } catch (_) {}
-  } catch { u32 = null; }
-}
-function findGameWindow() {
-  if (!u32) return null;
-  try {
-    const title = cfg.gameWindowTitle;
-    const exact = u32.FindWindowW(null, title);
-    if (exact) return exact;
-    const text = Buffer.alloc((title.length + 1) * 2);
-    let match = null;
-    u32.EnumWindows(h => {
-      if (!u32.IsWindowVisible(h)) return 1;
-      const length = u32.GetWindowTextW(h, text, title.length + 1);
-      if (text.toString('utf16le', 0, length * 2).startsWith(title)) { match = h; return 0; }
-      return 1;
-    }, 0);
-    return match;
-  } catch { return null; }
-}
+// ---------- Diablo IV focus ----------
+let gameWindow = null;
 function focusGame() {
-  clearTimeout(focusRetry);
-  const h = findGameWindow();
-  if (!h) return;
-  try {
-    if (u32.IsIconic(h)) u32.ShowWindow(h, 9);
-    if (u32.SetForegroundWindow(h)) return;
-    const VK_MENU = 0x12, KEYEVENTF_KEYUP = 0x0002;
-    u32.keybd_event(VK_MENU, 0, 0, 0);
-    u32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
-    focusRetry = setTimeout(() => {
-      if (windowOpen() && (!isVisible() || clickThrough)) {
-        try { const target = findGameWindow(); if (target) u32.SetForegroundWindow(target); } catch {}
-      }
-    }, 50);
-  } catch {}
+  gameWindow?.focusGame(cfg.gameWindowTitle, () => {
+    const open = windowOpen();
+    return shouldRetryFocus({ windowOpen: open, visible: open && isVisible(), clickThrough });
+  });
 }
 function gameBounds() {
-  const h = findGameWindow();
-  if (!h || !u32.GetWindowRect || u32.IsIconic(h)) return null;
-  try {
-    const r = {};
-    if (u32.GetWindowRect(h, r) && r.right > r.left && r.bottom > r.top) {
-      return screen.screenToDipRect(null, { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top });
-    }
-  } catch {}
-  return null;
+  const rect = gameWindow?.gameScreenRect(cfg.gameWindowTitle);
+  if (!rect) return null;
+  try { return screen.screenToDipRect(null, rect); } catch { return null; }
 }
 function snapToGame() {
   const game = cfg.snapToGame && gameBounds();
@@ -490,7 +436,7 @@ else {
   app.on('second-instance', () => { if (!SMOKE) showOverlay(); });
   app.whenReady().then(async () => {
     loadConfig();
-    initWin32();
+    gameWindow = initWin32();
     setupIpc();
     if (!SMOKE) pendingStartUrl = chooseStartUrl(cfg, isHttpUrl);
     createWindow();
@@ -513,7 +459,7 @@ else {
     app.exit(1);
   });
   app.on('before-quit', () => { quitting = true; if (saveTimer) saveNow(); });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); clearTimeout(stateTimer); clearTimeout(focusRetry); });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); clearTimeout(stateTimer); gameWindow?.cancelFocusRetry(); });
   app.on('window-all-closed', () => { if (!quitting) app.quit(); });
 }
 
@@ -573,7 +519,7 @@ async function runUiShots(delay, out) {
 async function runSmoke(hotkeys) {
   const wc = content.webContents;
   showOverlay();
-  const out = { ok: false, adblock: adblockStatus, adblockSource, koffi: !!u32, hotkeys };
+  const out = { ok: false, adblock: adblockStatus, adblockSource, koffi: !!gameWindow, hotkeys };
   const deadline = setTimeout(() => { console.log(JSON.stringify({ ...out, ok: false, error: 'Timeout smoke test' })); app.exit(1); }, 60000);
   try {
     const twc = toolbar.webContents;
