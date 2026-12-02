@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { randomUUID } = require('node:crypto');
 const { MAX_AGE, PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal } = require('./adblock');
 const { isHttpUrl } = require('./domain/web-url');
+const { MIN_WIDTH, MIN_HEIGHT, rightPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
 const { decodeNavCommand, decodePanelCommand, decodeResizeCommand } = require('./domain/ipc-command');
 const TOOLBAR_FILE = path.join(__dirname, 'toolbar.html');
 const TOOLBAR_URL = pathToFileURL(TOOLBAR_FILE).href;
@@ -33,7 +34,7 @@ const TIERLISTS = [
   { id: 'speedfarm', label: 'Speedfarm', url: 'https://maxroll.gg/d4/tierlists/speedfarming-tier-list' },
 ];
 const TOOLBAR_H = 44;
-const GRIP_SIZE = 20, MIN_WIDTH = 480, MIN_HEIGHT = 400;
+const GRIP_SIZE = 20;
 const ARGV = process.argv.slice(1);
 const SMOKE = ARGV.includes('--smoke-test');
 const DEVTOOLS = ARGV.includes('--devtools');
@@ -157,34 +158,18 @@ function gameBounds() {
 function snapToGame() {
   const game = cfg.snapToGame && gameBounds();
   if (!game) return;
-  const half = Math.floor(game.width / 2);
-  win.setBounds(fitBounds({ ...game, x: game.x + half, width: game.width - half }));
+  win.setBounds(fitBounds(snapRect(game)));
 }
 
 // ---------- helpers ----------
 function bounded(n, min, max, fallback) { return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback; }
-function clampBounds(b, w) {
-  const width = Math.min(Math.max(MIN_WIDTH, b.width), Math.max(MIN_WIDTH, w.width));
-  const height = Math.min(Math.max(MIN_HEIGHT, b.height), Math.max(MIN_HEIGHT, w.height));
-  return { x: Math.max(w.x, Math.min(b.x, w.x + w.width - width)),
-    y: Math.max(w.y, Math.min(b.y, w.y + w.height - height)), width, height };
-}
-function rightPreset(wa, fraction) {
-  const width = Math.max(MIN_WIDTH, Math.ceil(wa.width * fraction));
-  return clampBounds({ x: wa.x + wa.width - width, y: wa.y, width, height: wa.height }, wa);
-}
-function defaultBounds() {
+function defaultWorkArea() {
   const game = gameBounds();
   const display = game ? screen.getDisplayMatching(game) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  return rightPreset(display.workArea, 1 / 2);
+  return display.workArea;
 }
-function fitBounds(b) {
-  if (!b || !['x', 'y', 'width', 'height'].every(k => Number.isSafeInteger(b[k]) && Math.abs(b[k]) <= 1000000) || b.width <= 0 || b.height <= 0) return defaultBounds();
-  const display = screen.getDisplayMatching(b);
-  const w = display.workArea;
-  if (b.x >= w.x + w.width || b.x + b.width <= w.x || b.y >= w.y + w.height || b.y + b.height <= w.y) return defaultBounds();
-  return clampBounds(b, w);
-}
+function defaultBounds() { return defaultBoundsFor(defaultWorkArea()); }
+function fitBounds(b) { return geometryFitBounds(b, r => screen.getDisplayMatching(r).workArea, defaultWorkArea); }
 function windowOpen() { return !quitting && win && !win.isDestroyed(); }
 function isVisible() { return windowOpen() && win.isVisible() && !win.isMinimized(); }
 function layout() {
@@ -274,11 +259,7 @@ function setSizePreset(fraction) {
   applyBounds(rightPreset(screen.getDisplayMatching(win.getBounds()).workArea, fraction));
 }
 function moveResizeGrip() {
-  const { bounds, cursor, area } = resizeDrag;
-  const now = screen.getCursorScreenPoint();
-  const width = Math.max(MIN_WIDTH, Math.min(bounds.width + now.x - cursor.x, area.x + area.width - bounds.x));
-  const height = Math.max(MIN_HEIGHT, Math.min(bounds.height + now.y - cursor.y, area.y + area.height - bounds.y));
-  const next = clampBounds({ ...bounds, width, height }, area);
+  const next = resizeGripBounds(resizeDrag, screen.getCursorScreenPoint());
   const current = win.getBounds();
   if (Object.keys(next).some(key => next[key] !== current[key])) applyBounds(next);
 }
