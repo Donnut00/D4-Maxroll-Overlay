@@ -1,0 +1,61 @@
+/// <reference lib="es2024.string" />
+'use strict';
+const { normalizeNavigationInput } = require('./web-url');
+
+/**
+ * @typedef {{ type: 'back' | 'forward' | 'home' | 'reload' | 'stop' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'click-through' | 'adblock' | 'hide' | 'quit' }
+ *   | { type: 'go', candidate: string }
+ *   | { type: 'opacity', opacity: number }} NavCommand
+ * @typedef {{ type: 'panel-close' } | { type: 'panel-open', height: number }} PanelCommand
+ * @typedef {{ type: 'resize-start' | 'resize-move' | 'resize-end' }} ResizeCommand
+ */
+
+/**
+ * A go candidate still goes through loadUrl's isHttpUrl guard. The adapter
+ * focuses the view for any candidate, even if that guard rejects the load.
+ * @param {unknown} action
+ * @param {unknown} [arg]
+ * @returns {NavCommand | null}
+ */
+function decodeNavCommand(action, arg) {
+  if (typeof action !== 'string') return null;
+  switch (action) {
+    case 'back': case 'forward': case 'home': case 'reload': case 'stop':
+    case 'zoom-in': case 'zoom-out': case 'zoom-reset': case 'click-through':
+    case 'adblock': case 'hide': case 'quit':
+      return { type: action };
+    case 'go': {
+      if (typeof arg !== 'string' || arg.length > 8192) return null;
+      const candidate = normalizeNavigationInput(arg.toWellFormed());
+      return candidate ? { type: 'go', candidate } : null;
+    }
+    case 'opacity':
+      return typeof arg === 'number' && Number.isFinite(arg) ? { type: 'opacity', opacity: arg } : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * @param {unknown} open
+ * @param {unknown} [height]
+ * @returns {PanelCommand | null}
+ */
+function decodePanelCommand(open, height) {
+  if (typeof open !== 'boolean') return null;
+  if (!open) return { type: 'panel-close' };
+  if (typeof height !== 'number' || !Number.isFinite(height) || height < 0 || height > 2000) return null;
+  return { type: 'panel-open', height: Math.round(height) };
+}
+
+/** @param {unknown} channel @returns {ResizeCommand | null} */
+function decodeResizeCommand(channel) {
+  switch (channel) {
+    case 'resize-start': case 'resize-move': case 'resize-end':
+      return { type: channel };
+    default:
+      return null;
+  }
+}
+
+module.exports = { decodeNavCommand, decodePanelCommand, decodeResizeCommand };
