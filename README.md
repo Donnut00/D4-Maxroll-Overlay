@@ -17,6 +17,7 @@ Overlay sempre in primo piano per **Diablo IV** che mostra [maxroll.gg](https://
 | Tasti | Azione |
 |---|---|
 | Ctrl+Shift+M | Mostra/nascondi (al nascondere il focus torna a Diablo IV) |
+| Num / (tastierino) | Mostra/nascondi, tasto singolo consigliato per Steam Input (`hotkey.toggleAlt`) |
 | Ctrl+Shift+N | Click-through on/off (il mouse passa attraverso l'overlay, opacità ≤ 0.6) |
 | Ctrl+Shift+B / F | Indietro / Avanti |
 | Ctrl+Shift+H | Home (tier list) |
@@ -49,13 +50,13 @@ Per modificare il file a mano, aprilo dal tray, chiudi l'app, salva il file e ri
 > I passaggi sono **indicativi**: nomi dei menu e opzioni possono variare tra versioni di Steam.
 
 **(a) Layout di Diablo IV** – In Steam: Diablo IV → Gestisci → Configurazione controller. Crea un **Action Layer** chiamato `Overlay`, attivato da un tasto (es. pressione lunga di un pulsante posteriore, oppure click di un trackpad) che:
-- invia **Ctrl+Shift+M** (apre l'overlay);
+- invia **Num /** dalla scheda NUMPAD (apre l'overlay). Meglio di Ctrl+Shift+M: un tasto singolo non dipende dall'ordine con cui Steam preme i modificatori;
 - trackpad destro = **Mouse**; giroscopio = **Mouse** (attivazione "tocco trackpad destro" oppure sempre attivo);
 - grilletto destro = **click sinistro**, grilletto sinistro = **click destro**;
 - trackpad sinistro = **Rotella (Scroll Wheel)**;
 - dorsali = **Ctrl+Shift+B / Ctrl+Shift+F** (indietro/avanti).
 
-Ripremere il tasto rimuove il layer e reinvia **Ctrl+Shift+M** (chiude l'overlay e restituisce il gioco).
+Nel layer, lo stesso tasto fa **Remove Action Set Layer** e reinvia **Num /** (chiude l'overlay e restituisce il gioco).
 
 **(b)** Se, quando il focus passa all'overlay, Steam applica la **Configurazione Desktop** invece del layout del gioco, imposta le stesse associazioni mouse anche lì (Steam → Impostazioni → Controller → Configurazione desktop). In alternativa aggiungi `D4MaxrollOverlay.exe` come **gioco non-Steam** con un proprio layout mouse.
 
