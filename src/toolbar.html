@@ -6,25 +6,94 @@
 <link rel="stylesheet" href="toolbar.css">
 </head>
 <body>
-<div id="bar">
-  <button id="back" title="Indietro (Ctrl+Shift+B)">◀</button>
-  <button id="forward" title="Avanti (Ctrl+Shift+F)">▶</button>
-  <button id="home" title="Home tier list (Ctrl+Shift+H)">⌂</button>
-  <button id="reload" title="Ricarica">⟳</button>
-  <span id="quick"></span>
-  <select id="quick-menu" title="Tier list" aria-label="Tier list"><option value="">Tier</option></select>
-  <input id="url" type="text" spellcheck="false" maxlength="8192" placeholder="https://…" aria-label="Indirizzo web" title="URL HTTP o HTTPS. Invio per andare">
-  <button id="zout" title="Zoom −">−</button>
-  <button id="zval" class="wide" title="Reimposta zoom">100%</button>
-  <button id="zin" title="Zoom +">+</button>
-  <input id="opacity" type="range" min="0.35" max="1" step="0.05" value="1" title="Opacità (Ctrl+Shift+↑/↓)">
-  <button id="adblock" class="wide" aria-pressed="false" title="AdBlock">AdBlock</button>
-  <button id="ct" class="wide" aria-label="Click-through" aria-pressed="false" title="Click-through (Ctrl+Shift+N): il mouse passa attraverso l'overlay"><span class="ct-full">Click-through</span><span class="ct-short">CT</span></button>
+<!-- Icone: Phosphor Icons (regular), @phosphor-icons/core 2.1.1, licenza MIT, https://phosphoricons.com -->
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+<symbol id="i-arrow-left" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 256 256" fill="currentColor"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></symbol>
+<symbol id="i-arrow-clockwise" viewBox="0 0 256 256" fill="currentColor"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></symbol>
+<symbol id="i-x" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+<symbol id="i-house" viewBox="0 0 256 256" fill="currentColor"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 256 256" fill="currentColor"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z"/></symbol>
+<symbol id="i-shield-slash" viewBox="0 0 256 256" fill="currentColor"><path d="M53.92,34.62A8,8,0,0,0,40.26,42,16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.27,47,25.53a8,8,0,0,0,4.2,0c1.36-.37,31.27-8.78,57.09-34.72l14.89,16.38a8,8,0,1,0,11.84-10.76Zm74.07,189a128.48,128.48,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56h3.71L176.41,193.15A129.26,129.26,0,0,1,128,223.62ZM224,56v56c0,20.58-3.89,39.61-11.56,56.59A8,8,0,1,1,197.86,162c6.73-14.89,10.14-31.71,10.14-50V56L98.52,56a8,8,0,1,1,0-16H208A16,16,0,0,1,224,56Z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 256 256" fill="currentColor"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.27,47,25.53a8,8,0,0,0,4.2,0c1-.26,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0Z"/></symbol>
+<symbol id="i-warning" viewBox="0 0 256 256" fill="currentColor"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"/></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 256 256" fill="currentColor"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></symbol>
+<symbol id="i-minus" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-caret-down" viewBox="0 0 256 256" fill="currentColor"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+</svg>
+<header id="bar">
+  <div class="group" id="nav-group">
+    <button class="btn icon" id="back" title="Indietro (Ctrl+Shift+B)" aria-label="Indietro"><svg class="ic"><use href="#i-arrow-left"/></svg></button>
+    <button class="btn icon" id="forward" title="Avanti (Ctrl+Shift+F)" aria-label="Avanti"><svg class="ic"><use href="#i-arrow-right"/></svg></button>
+    <button class="btn icon" id="reload" title="Ricarica" aria-label="Ricarica"><svg class="ic s17"><use href="#i-arrow-clockwise"/></svg></button>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="group" id="tier-group">
+    <nav id="quick" aria-label="Tier list"><button class="btn tab home" id="home" title="Tutte le tier list (Ctrl+Shift+H)" aria-label="Tutte le tier list"><svg class="ic"><use href="#i-house"/></svg></button></nav>
+    <button class="btn menu-btn" id="quick-menu" aria-haspopup="true" aria-expanded="false" title="Scegli tier list" aria-label="Scegli tier list"><span id="quick-menu-label">Tier list</span><svg class="ic sm"><use href="#i-caret-down"/></svg></button>
+  </div>
   <div id="drag" title="Trascina per spostare"></div>
-  <button id="hide" title="Nascondi (Ctrl+Shift+M)">_</button>
-  <button id="quit" class="danger" title="Chiudi l'overlay (clicca due volte)">✕</button>
+  <div id="ctpill" role="status">Click-through attivo, Ctrl+Shift+N per uscire</div>
+  <div class="group" id="right-group">
+    <button class="btn chip" id="adblock" aria-pressed="false" title="AdBlock attivo: 0 richieste bloccate. Clic per disattivare"><svg class="ic" id="adblock-ic"><use href="#i-shield-check"/></svg><span id="adblock-count" class="num"></span></button>
+    <button class="btn icon" id="opts" aria-expanded="false" aria-controls="panel" title="Opzioni" aria-label="Opzioni"><svg class="ic s17"><use href="#i-sliders-horizontal"/></svg></button>
+  </div>
+  <span class="sep sep-end" aria-hidden="true"></span>
+  <div class="group">
+    <button class="btn icon" id="hide" title="Nascondi (Ctrl+Shift+M)" aria-label="Nascondi"><svg class="ic"><use href="#i-minus"/></svg></button>
+    <button class="btn icon danger" id="quit" title="Chiudi l'overlay (clicca due volte)" aria-label="Chiudi l'overlay"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <div id="loadline" aria-hidden="true"></div>
+</header>
+
+<div id="scrim" hidden>
+  <section id="panel" role="dialog" aria-label="Opzioni" tabindex="-1" hidden>
+    <div class="group-title">Vista</div>
+    <div class="field">
+      <label for="url">Indirizzo</label>
+      <div class="input-wrap">
+        <input id="url" class="input" type="text" spellcheck="false" maxlength="8192" placeholder="https://maxroll.gg/d4" autocomplete="off" aria-describedby="url-err">
+        <kbd class="url-hint" aria-hidden="true">Invio</kbd>
+      </div>
+      <p id="url-err" class="err" role="alert" hidden>Indirizzo non valido. Inserisci un URL che inizia con http o https.</p>
+    </div>
+    <div class="row">
+      <span class="row-label" id="zoom-label">Zoom</span>
+      <div class="stepper" role="group" aria-labelledby="zoom-label">
+        <button class="btn" id="zout" title="Riduci zoom" aria-label="Riduci zoom"><svg class="ic sm16"><use href="#i-minus"/></svg></button>
+        <button class="btn val num" id="zval" title="Reimposta zoom" aria-label="Reimposta zoom">100%</button>
+        <button class="btn" id="zin" title="Aumenta zoom" aria-label="Aumenta zoom"><svg class="ic sm16"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="row-label" for="opacity">Opacità</label>
+      <div class="slider">
+        <input id="opacity" type="range" min="0.35" max="1" step="0.05" value="1" title="Opacità (Ctrl+Shift+Su/Giù)">
+        <output id="opacity-val" class="num" for="opacity">100%</output>
+      </div>
+    </div>
+    <hr class="divider">
+    <div class="group-title">Comportamento</div>
+    <div class="row">
+      <div class="row-text">
+        <span class="row-label" id="ct-label">Click-through</span>
+        <span class="hint"><kbd>Ctrl+Shift+N</kbd> per tornare</span>
+      </div>
+      <button class="switch" id="ct" role="switch" aria-checked="false" aria-labelledby="ct-label" title="Click-through (Ctrl+Shift+N): il mouse passa attraverso l'overlay"><span class="knob"></span></button>
+    </div>
+    <div class="row">
+      <div class="row-text">
+        <span class="row-label" id="adsw-label">AdBlock</span>
+        <span class="hint">Blocca pubblicità e tracker</span>
+      </div>
+      <button class="switch" id="adsw" role="switch" aria-checked="false" aria-labelledby="adsw-label" title="AdBlock"><span class="knob"></span></button>
+    </div>
+    <p class="foot">Mostra/nascondi: <kbd>Ctrl+Shift+M</kbd></p>
+  </section>
+
+  <section id="menu" role="menu" aria-label="Tier list" hidden></section>
 </div>
-<div id="ctbadge">CLICK-THROUGH ATTIVO — Ctrl+Shift+N per uscire</div>
 <script src="toolbar.js"></script>
 </body>
 </html>

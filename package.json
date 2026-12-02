@@ -1,17 +1,19 @@
 {
   "name": "d4-maxroll-overlay",
   "productName": "D4MaxrollOverlay",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Overlay always-on-top per Diablo IV che naviga maxroll.gg",
   "main": "src/main.js",
   "scripts": {
     "postinstall": "node scripts/install-electron.js",
     "start": "electron .",
     "smoke": "electron . --smoke-test",
-    "package": "node scripts/package.js"
+    "prepackage": "node scripts/make-icon.js",
+    "package": "electron-builder --win nsis --x64 --publish never"
   },
   "license": "MIT",
   "allowScripts": {
+    "electron-winstaller@5.4.0": false,
     "koffi@3.4.0": true
   },
   "dependencies": {
@@ -19,7 +21,43 @@
     "koffi": "^3.4.0"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.1",
-    "electron": "^45.6.0"
+    "electron": "^45.6.0",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.donnut00.d4maxrolloverlay",
+    "productName": "D4MaxrollOverlay",
+    "artifactName": "D4MaxrollOverlay-Setup-${version}.exe",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/koffi/**/*.node",
+      "node_modules/@koromix/koffi-win32-x64/**/*.node"
+    ],
+    "npmRebuild": false,
+    "files": [
+      "src/**",
+      "assets/**",
+      "!dist/**",
+      "!smoke/**",
+      "!.github/**",
+      "!DESIGN.md",
+      "!design-system/**",
+      "!node_modules/koffi/build/koffi/!(win32_x64)/**",
+      "!node_modules/@koromix/koffi-!(win32-x64)/**"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "D4 Maxroll Overlay",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

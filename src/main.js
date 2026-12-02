@@ -53,7 +53,7 @@ let win, toolbar, content, grip, tray;
 let resizeDrag, pendingStartUrl, focusRetry;
 let clickThrough = false, saveTimer = null, quitting = false;
 let adblockStatus = 'off', adblockSource = null, blocker, blockerLoadedAt = 0, blockedCount = 0, stateTimer = null;
-let recoveryHotkey = false;
+let recoveryHotkey = false, panelH = 0;
 const failedHotkeys = [];
 
 // ---------- config ----------
@@ -192,9 +192,15 @@ function isVisible() { return windowOpen() && win.isVisible() && !win.isMinimize
 function layout() {
   if (!win || win.isDestroyed()) return;
   const { width, height } = win.getContentBounds();
-  toolbar.setBounds({ x: 0, y: 0, width, height: TOOLBAR_H });
+  const extra = Math.max(0, Math.min(panelH, height - TOOLBAR_H));
+  toolbar.setBounds({ x: 0, y: 0, width, height: TOOLBAR_H + extra });
   content.setBounds({ x: 0, y: TOOLBAR_H, width, height: Math.max(0, height - TOOLBAR_H) });
   grip.setBounds({ x: width - GRIP_SIZE, y: height - GRIP_SIZE, width: GRIP_SIZE, height: GRIP_SIZE });
+}
+function closePanel() {
+  if (!panelH) return;
+  panelH = 0; layout();
+  if (windowOpen() && !toolbar.webContents.isDestroyed()) toolbar.webContents.send('panel-close');
 }
 function nav() { return content.webContents.navigationHistory; }
 function sendState() {
@@ -244,6 +250,7 @@ function showOverlay() {
 function hideOverlay() {
   if (!windowOpen() || (!tray && !recoveryHotkey)) return;
   if (clickThrough) setClickThrough(false, false);
+  closePanel();
   win.hide();
   content.webContents.setBackgroundThrottling(true);
   focusGame();
@@ -254,6 +261,7 @@ function setClickThrough(on, refocus = true) {
   if (!windowOpen() || (on && !tray && !recoveryHotkey)) return;
   clickThrough = !!on;
   resizeDrag = null;
+  if (clickThrough) closePanel();
   if (clickThrough) {
     win.setIgnoreMouseEvents(true, { forward: true });
     win.blur();
@@ -328,7 +336,7 @@ function refreshTray() {
     { type: 'separator' },
     { label: 'Esci', click: () => app.quit() },
   ]));
-  tray.setToolTip('D4 Maxroll Overlay' + (failedHotkeys.length ? ` — hotkey non registrate: ${failedHotkeys.join(', ')}` : ''));
+  tray.setToolTip('D4 Maxroll Overlay' + (failedHotkeys.length ? `: hotkey non registrate: ${failedHotkeys.join(', ')}` : ''));
 }
 
 // ---------- adblock ----------
@@ -390,6 +398,7 @@ function createWindow() {
   content.webContents.setAudioMuted(cfg.muteAudio);
   grip = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-grip.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   grip.setBackgroundColor('#00000000');
+  toolbar.setBackgroundColor('#00000000');
   win.contentView.addChildView(content);
   win.contentView.addChildView(toolbar);
   win.contentView.addChildView(grip);
@@ -425,7 +434,7 @@ function createWindow() {
   ses.on('will-download', e => e.preventDefault());
   let documentId = 0, hookedDocument = 0;
   wc.on('did-start-navigation', e => {
-    if (e.isMainFrame && !e.isSameDocument) { blockedCount = 0; sendState(); }
+    if (e.isMainFrame && !e.isSameDocument) { blockedCount = 0; closePanel(); sendState(); }
   });
   const rememberPage = (url) => { if (isHttpUrl(url)) { cfg.lastUrl = url; save(); } sendState(); };
   wc.on('did-navigate', (_e, url) => rememberPage(url));
@@ -471,7 +480,7 @@ function createWindow() {
   wc.on('before-input-event', keyboardNav);
   twc.on('before-input-event', keyboardNav);
 
-  twc.on('did-finish-load', () => { twc.send('init', { tierlists: TIERLISTS }); sendState(); });
+  twc.on('did-finish-load', () => { twc.send('init', { tierlists: TIERLISTS, homeUrl: HOME_URL }); sendState(); });
   twc.loadFile(TOOLBAR_FILE).catch(e => console.error('Caricamento toolbar:', e.message));
   grip.webContents.loadFile(GRIP_FILE).catch(e => console.error('Caricamento grip:', e.message));
   if (DEVTOOLS) wc.openDevTools({ mode: 'detach' });
@@ -492,11 +501,18 @@ function setupIpc() {
       else if (channel === 'resize-end') resizeDrag = null;
     });
   }
+  ipcMain.on('panel', (e, open, height) => {
+    if (!isViewSender(e, toolbar, TOOLBAR_URL) || typeof open !== 'boolean') return;
+    if (!open || clickThrough) { if (open) return; panelH = 0; layout(); return; }
+    if (!Number.isFinite(height) || height < 0 || height > 2000) return;
+    panelH = Math.round(height); layout();
+  });
   ipcMain.on('nav', (e, a, arg) => {
     if (!isViewSender(e, toolbar, TOOLBAR_URL) || typeof a !== 'string') return;
     switch (a) {
       case 'back': goBack(); break; case 'forward': goForward(); break; case 'home': goHome(); break;
       case 'reload': content.webContents.reload(); break;
+      case 'stop': content.webContents.stop(); break;
       case 'go': {
         if (typeof arg !== 'string' || arg.length > 8192) break;
         const u = normalizeInput(arg.toWellFormed());
@@ -550,6 +566,58 @@ else {
 }
 
 // ---------- smoke test ----------
+function blendOver(top, base) {
+  // top: BGRA premultiplied (toolbar con aree trasparenti), base: BGRA opaco (contenuto); stessa larghezza
+  const out = Buffer.from(base);
+  for (let i = 0; i < top.length && i < out.length; i += 4) {
+    const inv = 255 - top[i + 3];
+    for (let c = 0; c < 3; c++) out[i + c] = Math.min(255, top[i + c] + Math.round(out[i + c] * inv / 255));
+    out[i + 3] = 255;
+  }
+  return out;
+}
+async function runUiShots(delay, out) {
+  const dir = path.join(app.isPackaged ? path.dirname(process.execPath) : path.join(__dirname, '..'), 'smoke');
+  fs.mkdirSync(dir, { recursive: true });
+  const twc = toolbar.webContents, wc = content.webContents;
+  const prev = win.getBounds();
+  out.uiShots = [];
+  const click = id => twc.executeJavaScript(`document.getElementById(${JSON.stringify(id)}).click()`);
+  const shot = async (name, overContent) => {
+    await delay(450);
+    const ti = await twc.capturePage();
+    const file = path.join(dir, `ui-${name}.png`);
+    if (overContent) {
+      const ci = await wc.capturePage();
+      const ts = ti.getSize(), cs = ci.getSize();
+      const scale = ts.width / win.getContentBounds().width, off = Math.round(TOOLBAR_H * scale);
+      const base = Buffer.alloc(ts.width * ts.height * 4, 0);
+      const bc = ci.toBitmap();
+      for (let y = off; y < ts.height; y++) {
+        const sy = y - off;
+        if (sy < cs.height) bc.copy(base, y * ts.width * 4, sy * cs.width * 4, sy * cs.width * 4 + Math.min(cs.width, ts.width) * 4);
+      }
+      const img = nativeImage.createFromBitmap(blendOver(ti.toBitmap(), base), { width: ts.width, height: ts.height });
+      fs.writeFileSync(file, img.toPNG());
+    } else fs.writeFileSync(file, ti.toPNG());
+    out.uiShots.push(file);
+  };
+  try {
+    for (const w of [480, 720, 960, 1280]) { win.setSize(w, 640); await shot(String(w)); }
+    win.setSize(480, 640); await delay(300);
+    await click('quick-menu'); await shot('menu-480', true); await click('quick-menu');
+    win.setSize(960, 640); await delay(300);
+    await click('opts'); await shot('opzioni', true);
+    out.panelExpanded = toolbar.getBounds().height > TOOLBAR_H;
+    await click('opts'); await delay(200);
+    out.panelCollapsed = toolbar.getBounds().height === TOOLBAR_H;
+    await click('ct'); await delay(150);
+    await shot('clickthrough');
+    await click('ct'); await delay(150);
+  } catch (e) { out.uiShotsError = String(e.message || e); }
+  win.setBounds(prev);
+  await delay(250);
+}
 async function runSmoke(hotkeys) {
   const wc = content.webContents;
   showOverlay();
@@ -568,7 +636,7 @@ async function runSmoke(hotkeys) {
     // six hours. Reset only that cookie in this isolated smoke session before
     // testing the live notice on Endgame.
     await wc.session.cookies.remove(HOME_URL, 'maxroll_3226648cc7ef9dba182dab1772db6d6253b8a6c305fdfbacb0abe88a34548ac3');
-    await clickAndLoad('#quick button');
+    await clickAndLoad('#quick .tab:not(#home)');
     // Exercise the same Maxroll event seen in its production client bundle.
     const delay = ms => new Promise(r => setTimeout(r, ms));
     const inspect = () => runIsolated(wc, `({
@@ -598,7 +666,7 @@ async function runSmoke(hotkeys) {
     const prevBounds = win.getBounds();
     win.setSize(480, 400);
     await delay(250);
-    out.toolbarFitsMinimum = await toolbar.webContents.executeJavaScript(`['back','forward','home','reload','quick-menu','url','zout','zval','zin','opacity','adblock','ct','hide','quit'].every(id=>{
+    out.toolbarFitsMinimum = await toolbar.webContents.executeJavaScript(`['back','forward','home','reload','quick-menu','adblock','opts','hide','quit'].every(id=>{
       const r=document.getElementById(id).getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth;
     })`);
     win.setBounds(prevBounds);
@@ -623,6 +691,7 @@ async function runSmoke(hotkeys) {
     })()`));
     out.adblockToggle = disabled && cfg.adblock && adblockStatus === 'on' && out.blockedCountAfterToggle >= 3;
     out.ok = out.linkCount > 0 && out.url2 === TIERLISTS[0].url && out.blockedCount > 0 && !modal.visible && modal.dismissed > 0 && out.ctrlWheelZoom && out.toolbarFitsMinimum && out.contentIsolated && out.scrollUnlocked && out.clickThroughRecovered && out.adblockToggle && !out.premiumStripVisible && !out.adSlotVisible && out.registeredAll && out.koffi;
+    await runUiShots(delay, out);
   } catch (e) { out.error = String(e.message || e); }
   const dir = path.join(app.isPackaged ? path.dirname(process.execPath) : path.join(__dirname, '..'), 'smoke');
   try {

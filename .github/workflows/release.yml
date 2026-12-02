@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -23,30 +22,15 @@ jobs:
         run: npm ci
 
       - name: Package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run package
 
-      - name: Zip
-        shell: pwsh
-        run: |
-          $name = "D4MaxrollOverlay-win32-x64-${{ github.ref_name }}.zip"
-          Compress-Archive -Path dist/D4MaxrollOverlay-win32-x64/* -DestinationPath $name
-          "ZIP_NAME=$name" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: D4MaxrollOverlay-win32-x64
-          path: ${{ env.ZIP_NAME }}
-
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP_NAME }}
+          files: dist/D4MaxrollOverlay-Setup-*.exe
+          fail_on_unmatched_files: true
           body: |
-            Overlay sempre in primo piano per Diablo IV che mostra maxroll.gg senza alt-tab.
-
-            **Installazione:** scarica lo zip qui sotto, estrailo e avvia `D4MaxrollOverlay.exe`
-            (SmartScreen: *Ulteriori informazioni → Esegui comunque*, l'exe non è firmato).
-            Diablo IV va impostato in *Finestra a schermo intero*.
-            Hotkey: **Ctrl+Shift+M** mostra/nasconde. Configurazione Steam Controller nel README.
+            Scarica ed esegui il Setup qui sotto. Per aggiornare basta eseguire il nuovo Setup senza disinstallare l'app.
+            Se Windows SmartScreen blocca l'avvio, seleziona **Ulteriori informazioni > Esegui comunque**. Il Setup non è firmato.

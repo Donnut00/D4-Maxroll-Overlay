@@ -2,20 +2,25 @@
 
 Overlay sempre in primo piano per **Diablo IV** che mostra [maxroll.gg](https://maxroll.gg/d4/tierlists) senza fare alt-tab. Pensato per essere usato con trackpad/giroscopio dello Steam Controller (emulazione mouse via Steam Input).
 
-## Download (per chi vuole solo usarlo)
-1. Vai nella pagina [Releases](https://github.com/Donnut00/D4-Maxroll-Overlay/releases/latest) e scarica `D4MaxrollOverlay-win32-x64-<versione>.zip`.
-2. Estrai lo zip in una cartella (per esempio `C:\Giochi\D4MaxrollOverlay`) e avvia `D4MaxrollOverlay.exe`. Se vuoi, crea un collegamento sul Desktop.
-3. L'exe non è firmato: alla prima apertura Windows SmartScreen può mostrare «PC protetto da Windows». Clicca **Ulteriori informazioni → Esegui comunque**.
+## Download e installazione
+1. Apri la [pagina dell'ultima release](https://github.com/Donnut00/D4-Maxroll-Overlay/releases/latest) e scarica `D4MaxrollOverlay-Setup-x.y.z.exe`.
+2. Esegui il Setup. Non serve estrarre uno zip né avere i permessi di amministratore. Il Setup installa l'overlay per il tuo utente e crea i collegamenti **D4 Maxroll Overlay** sul Desktop e nel menu Start.
+3. Il Setup non è firmato. Se Windows SmartScreen mostra «PC protetto da Windows», scegli **Ulteriori informazioni > Esegui comunque**.
 4. Imposta Diablo IV in **Finestra a schermo intero** e configura il controller come descritto in [Steam Controller / Steam Input](#steam-controller--steam-input).
+
+Per disinstallare, apri **Impostazioni Windows > App** e cerca **D4MaxrollOverlay**.
+
+## Aggiornamento
+Scarica ed esegui il Setup della nuova versione. Non serve disinstallare la precedente. Le impostazioni e la cache in `%APPDATA%\D4MaxrollOverlay` vengono conservate. Se usavi la versione 1.0.0 dallo zip, dopo l'installazione puoi cancellare la vecchia cartella estratta.
 
 ## Requisiti
 - Windows 10/11, Node.js ≥22.12 e npm (solo per sviluppo; l'exe impacchettato non li richiede). Verificato con Node 24 e npm 11.
 - **Diablo IV in modalità "Finestra a schermo intero" (borderless).** L'overlay NON può apparire sopra lo schermo intero esclusivo.
 
-## Avvio
-- `start.bat` usa l'exe in `dist\D4MaxrollOverlay-win32-x64\` se non è più vecchio dei file in `src/`. Altrimenti usa Electron da `node_modules`, con `npx electron .` come ripiego.
-- oppure `npm install` + `npm start`; `npm run package` aggiorna `dist\D4MaxrollOverlay-win32-x64\D4MaxrollOverlay.exe` (chiudi l'app prima di ricompilare).
-- `npm install` approva solo l'install script di `koffi@3.4.0` e il progetto prepara il binario Electron con il suo installer. Se aggiorni Koffi, rivedi e aggiorna la voce in `allowScripts`.
+## Avvio per sviluppatori
+- `start.bat` avvia prima l'app installata, se presente. Altrimenti usa `dist\win-unpacked\D4MaxrollOverlay.exe` se non è più vecchio dei file in `src/`, poi Electron da `node_modules` (con `npx electron .` come ripiego).
+- Per eseguire il codice sorgente, usa `npm install` e poi `npm start`. `npm run package` rigenera l'icona e crea `dist\D4MaxrollOverlay-Setup-x.y.z.exe` e `dist\win-unpacked\D4MaxrollOverlay.exe` (chiudi la copia di sviluppo prima di ricompilare).
+- `npm install` usa `allowScripts` per approvare gli script di installazione necessari; il progetto prepara il binario Electron con il suo installer. Se aggiorni le dipendenze, verifica le approvazioni con `npm install-scripts ls`.
 - Flag: `--devtools` (DevTools sul contenuto), `--smoke-test`. `npm run smoke` esegue il test sulla pagina live; salva `smoke/result.json` e `smoke/smoke.png` nel progetto o accanto all'exe. Chiudi l'overlay prima del test. Lo smoke usa una sessione web in memoria e non riscrive `config.json`.
 - Una seconda istanza mostra semplicemente la prima.
 
@@ -41,13 +46,13 @@ Menu: Mostra/Nascondi, Click-through, AdBlock, Tier list (Endgame, Bossing, Leve
 
 ## config.json
 Percorso predefinito: `%APPDATA%\D4MaxrollOverlay\config.json` (usa «Apri config» dal tray per verificare).
-- `bounds`, `opacity`, `zoomFactor`, `lastUrl` – salvati automaticamente
-- `restoreLastUrl` (true) – se false parte sempre dalla home
-- `adblock` (true) – preferenza modificabile anche a runtime dalla toolbar e dal tray
-- `gameWindowTitle` (`Diablo IV`) – cerca prima il titolo esatto, poi una finestra visibile il cui titolo inizia con questo valore
-- `muteAudio` (true) – disattiva l’audio delle pagine; modificabile anche dal tray
-- `snapToGame` (false) – al mostrare, posiziona l'overlay sulla metà destra della finestra di Diablo IV
-- `hotkey` – accelerator Electron per ogni azione (`toggle`, `clickThrough`, `back`, `forward`, `home`, `scrollUp`, `scrollDown`, `opacityUp`, `opacityDown`)
+- `bounds`, `opacity`, `zoomFactor`, `lastUrl`: salvati automaticamente
+- `restoreLastUrl` (true): se false parte sempre dalla home
+- `adblock` (true): preferenza modificabile anche a runtime dalla toolbar e dal tray
+- `gameWindowTitle` (`Diablo IV`): cerca prima il titolo esatto, poi una finestra visibile il cui titolo inizia con questo valore
+- `muteAudio` (true): disattiva l’audio delle pagine; modificabile anche dal tray
+- `snapToGame` (false): al mostrare, posiziona l'overlay sulla metà destra della finestra di Diablo IV
+- `hotkey`: accelerator Electron per ogni azione (`toggle`, `clickThrough`, `back`, `forward`, `home`, `scrollUp`, `scrollDown`, `opacityUp`, `opacityDown`)
 
 Per modificare il file a mano, aprilo dal tray, chiudi l'app, salva il file e riavvia.
 
@@ -58,9 +63,9 @@ Quando l'overlay è in primo piano, Steam smette di usare il layout di Diablo IV
 
 Con Diablo IV in primo piano arrivano all'overlay solo le combinazioni con modificatori (Ctrl+Shift+…): i tasti singoli vengono bloccati dal gioco.
 
-**1. Layout di Diablo IV (apre l'overlay)** – Steam → Library → Diablo IV → icona controller → **Edit Layout**. Su un tasto libero (es. un tasto posteriore R4): **Keyboard → Left Ctrl**, poi ingranaggio → **Add Extra Command → Left Shift**, poi **Add Extra Command → M**.
+**1. Layout di Diablo IV (apre l'overlay)**: Steam → Library → Diablo IV → icona controller → **Edit Layout**. Su un tasto libero (es. un tasto posteriore R4): **Keyboard → Left Ctrl**, poi ingranaggio → **Add Extra Command → Left Shift**, poi **Add Extra Command → M**.
 
-**2. Desktop Layout (chiude l'overlay + mouse)** – Steam → **Settings → Controller → Non-Game Controller Layouts → Desktop Layout → Edit**:
+**2. Desktop Layout (chiude l'overlay + mouse)**: Steam → **Settings → Controller → Non-Game Controller Layouts → Desktop Layout → Edit**:
 - stesso tasto posteriore = **Left Ctrl + Left Shift + M** (chiude l'overlay e restituisce il focus a Diablo IV);
 - trackpad destro = **Mouse**; giroscopio = **As Mouse** (attivazione *Right Pad Touch* oppure *Always On*);
 - grilletto destro = **Left Click**, grilletto sinistro = **Right Click**;

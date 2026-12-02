@@ -1,13 +1,11 @@
-html, body { margin: 0; width: 100%; height: 100%; cursor: nwse-resize; user-select: none; touch-action: none; }
-body {
-  background: linear-gradient(135deg, transparent 48%, #242429 49% 100%);
-  position: relative;
-}
-body::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  background: repeating-linear-gradient(135deg, transparent 0 3px, #ddd 3px 4px);
-  clip-path: polygon(100% 15%, 100% 100%, 15% 100%);
-  pointer-events: none;
-}
+:root { --text-muted: oklch(0.70 0.010 70); --accent: oklch(0.72 0.155 52); }
+html, body { margin: 0; width: 100%; height: 100%; background: transparent; cursor: nwse-resize; user-select: none; touch-action: none; overflow: hidden; }
+/* tre linee diagonali da 1px dall'angolo in basso a destra */
+body::before { content: ''; position: absolute; inset: 0; pointer-events: none; color: var(--text-muted);
+  background: linear-gradient(315deg,
+    transparent 0 3px, currentColor 3px 4px,
+    transparent 4px 8px, currentColor 8px 9px,
+    transparent 9px 13px, currentColor 13px 14px,
+    transparent 14px);
+  transition: color 150ms ease-out; }
+body:hover::before, body:active::before { color: var(--accent); }
