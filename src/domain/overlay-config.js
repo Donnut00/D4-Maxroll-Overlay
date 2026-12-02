@@ -62,7 +62,7 @@ function normalizeConfig(raw, opts = {}) {
   cfg.muteAudio = cfg.muteAudio !== false;
   cfg.gameWindowTitle = typeof cfg.gameWindowTitle === 'string' && cfg.gameWindowTitle.trim() && !cfg.gameWindowTitle.includes('\0')
     ? cfg.gameWindowTitle.trim() : DEFAULTS.gameWindowTitle;
-  if (SMOKE) cfg = { ...cfg, adblock: true, bounds: null, opacity: 1, zoomFactor: 1, snapToGame: false, hotkey: DEFAULTS.hotkey };
+  if (SMOKE) cfg = { ...cfg, adblock: true, bounds: null, opacity: 1, zoomFactor: 1, snapToGame: false, hotkey: { ...DEFAULTS.hotkey } };
   return cfg;
 }
 

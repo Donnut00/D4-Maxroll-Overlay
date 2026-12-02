@@ -178,6 +178,17 @@ test('override smoke: valori forzati, resto conservato', () => {
   assert.equal(cfg.foo, 1);
 });
 
+test('smoke: mutare una hotkey non altera DEFAULTS', () => {
+  const cfg = /** @type {{hotkey: {toggle: string}}} */ (normalizeConfig({}, { smoke: true }));
+  const original = DEFAULTS.hotkey.toggle;
+  try {
+    cfg.hotkey.toggle = 'Alt+X';
+    assert.equal(DEFAULTS.hotkey.toggle, original);
+  } finally {
+    cfg.hotkey.toggle = original;
+  }
+});
+
 test('smoke: solo con opts.smoke truthy; default non-smoke', () => {
   const raw = { adblock: false, opacity: 0.5 };
   assert.equal(/** @type {any} */ (normalizeConfig(raw)).adblock, false);
