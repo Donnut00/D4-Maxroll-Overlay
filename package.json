@@ -9,7 +9,10 @@
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "prepackage": "node scripts/make-icon.js",
-    "package": "electron-builder --win nsis --x64 --publish never"
+    "package": "electron-builder --win nsis --x64 --publish never",
+    "test": "node --test test/*.test.js",
+    "lint": "eslint src scripts test",
+    "typecheck": "tsc -p tsconfig.checkjs.json"
   },
   "license": "MIT",
   "allowScripts": {
@@ -21,8 +24,14 @@
     "koffi": "^3.4.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
     "electron": "^45.6.0",
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "eslint": "^10.16.0",
+    "fast-check": "^4.11.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2"
   },
   "build": {
     "appId": "com.donnut00.d4maxrolloverlay",
@@ -46,7 +55,14 @@
       "!node_modules/@koromix/koffi-!(win32-x64)/**"
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "assets/icon.ico"
     },
     "nsis": {
