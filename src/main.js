@@ -5,6 +5,8 @@ const fs = require('fs');
 const { pathToFileURL } = require('node:url');
 const { randomUUID } = require('node:crypto');
 const { MAX_AGE, PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal } = require('./adblock');
+const { isHttpUrl } = require('./domain/web-url');
+const { decodeNavCommand, decodePanelCommand, decodeResizeCommand } = require('./domain/ipc-command');
 const TOOLBAR_FILE = path.join(__dirname, 'toolbar.html');
 const TOOLBAR_URL = pathToFileURL(TOOLBAR_FILE).href;
 const GRIP_FILE = path.join(__dirname, 'resize-grip.html');
@@ -161,10 +163,6 @@ function snapToGame() {
 
 // ---------- helpers ----------
 function bounded(n, min, max, fallback) { return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback; }
-function isHttpUrl(value) {
-  if (typeof value !== 'string') return false;
-  try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
-}
 function clampBounds(b, w) {
   const width = Math.min(Math.max(MIN_WIDTH, b.width), Math.max(MIN_WIDTH, w.width));
   const height = Math.min(Math.max(MIN_HEIGHT, b.height), Math.max(MIN_HEIGHT, w.height));
@@ -229,13 +227,6 @@ function applyZoom(z) {
 function effectiveOpacity() { return clickThrough ? Math.min(cfg.opacity, 0.6) : cfg.opacity; }
 function applyOpacity() { if (win && !win.isDestroyed()) win.setOpacity(effectiveOpacity()); }
 function setOpacity(o) { cfg.opacity = bounded(o, 0.35, 1, cfg.opacity); applyOpacity(); save(); sendState(); }
-function normalizeInput(txt) {
-  txt = txt.trim();
-  if (!txt) return null;
-  if (/^https?:\/\//i.test(txt)) return isHttpUrl(txt) ? txt : null;
-  if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(txt) && !/\s/.test(txt)) return 'https://' + txt;
-  return null;
-}
 
 function showOverlay() {
   if (!windowOpen()) return;
@@ -494,34 +485,33 @@ function setupIpc() {
   for (const channel of ['resize-start', 'resize-move', 'resize-end']) {
     ipcMain.on(channel, e => {
       if (!isViewSender(e, grip, GRIP_URL) || clickThrough) return;
-      if (channel === 'resize-start' && isVisible() && !win.isMaximized()) {
+      const command = decodeResizeCommand(channel);
+      if (!command) return;
+      if (command.type === 'resize-start' && isVisible() && !win.isMaximized()) {
         const bounds = win.getBounds();
         resizeDrag = { bounds, cursor: screen.getCursorScreenPoint(), area: screen.getDisplayMatching(bounds).workArea };
-      } else if (channel === 'resize-move' && resizeDrag) moveResizeGrip();
-      else if (channel === 'resize-end') resizeDrag = null;
+      } else if (command.type === 'resize-move' && resizeDrag) moveResizeGrip();
+      else if (command.type === 'resize-end') resizeDrag = null;
     });
   }
   ipcMain.on('panel', (e, open, height) => {
-    if (!isViewSender(e, toolbar, TOOLBAR_URL) || typeof open !== 'boolean') return;
-    if (!open || clickThrough) { if (open) return; panelH = 0; layout(); return; }
-    if (!Number.isFinite(height) || height < 0 || height > 2000) return;
-    panelH = Math.round(height); layout();
+    if (!isViewSender(e, toolbar, TOOLBAR_URL)) return;
+    const command = decodePanelCommand(open, height);
+    if (!command || (command.type === 'panel-open' && clickThrough)) return;
+    panelH = command.type === 'panel-close' ? 0 : command.height; layout();
   });
   ipcMain.on('nav', (e, a, arg) => {
-    if (!isViewSender(e, toolbar, TOOLBAR_URL) || typeof a !== 'string') return;
-    switch (a) {
+    if (!isViewSender(e, toolbar, TOOLBAR_URL)) return;
+    const command = decodeNavCommand(a, arg);
+    if (!command) return;
+    switch (command.type) {
       case 'back': goBack(); break; case 'forward': goForward(); break; case 'home': goHome(); break;
       case 'reload': content.webContents.reload(); break;
       case 'stop': content.webContents.stop(); break;
-      case 'go': {
-        if (typeof arg !== 'string' || arg.length > 8192) break;
-        const u = normalizeInput(arg.toWellFormed());
-        if (u) { loadUrl(u); content.webContents.focus(); }
-        break;
-      }
+      case 'go': loadUrl(command.candidate); content.webContents.focus(); break;
       case 'zoom-in': applyZoom(cfg.zoomFactor + 0.1); break; case 'zoom-out': applyZoom(cfg.zoomFactor - 0.1); break;
       case 'zoom-reset': applyZoom(1); break;
-      case 'opacity': if (Number.isFinite(arg)) setOpacity(arg); break;
+      case 'opacity': setOpacity(command.opacity); break;
       case 'click-through': setClickThrough(!clickThrough); break;
       case 'adblock': void toggleAdblock(); break;
       case 'hide': hideOverlay(); break;
