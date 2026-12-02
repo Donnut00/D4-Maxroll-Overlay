@@ -118,16 +118,19 @@ test('failed utimes does not turn a usable offline fallback into an error', asyn
   assert.equal(decideDownloadResult(false, true), result.source);
 });
 
-test('memory reuses a loaded engine at TTL−1 ms, but not at TTL', () => {
+test('memory reuses a downloaded or fresh cached engine for 24 h', () => {
   assert.equal(canReuseEngine(false, NOW, NOW), false);
-  assert.equal(canReuseEngine(true, NOW, NOW + DAY - 1), true);
-  assert.equal(canReuseEngine(true, NOW, NOW + DAY), false);
+  for (const source of /** @type {const} */ (['download', 'cache'])) {
+    assert.equal(canReuseEngine(true, NOW, NOW + DAY - 1, source), true);
+    assert.equal(canReuseEngine(true, NOW, NOW + DAY, source), false);
+  }
 });
 
-test('offline fallback retries from disk after 1 h but reuses the loaded engine in memory', () => {
+test('offline fallback retries after 1 h with either disk or memory cache', () => {
   assert.equal(decideCacheLoad(fallbackMtime(NOW), NOW + HOUR - 1), 'cache');
   assert.equal(decideCacheLoad(fallbackMtime(NOW), NOW + HOUR), 'download');
-  assert.equal(canReuseEngine(true, NOW, NOW + HOUR), true);
+  assert.equal(canReuseEngine(true, NOW, NOW + HOUR - 1, 'cache-offline'), true);
+  assert.equal(canReuseEngine(true, NOW, NOW + HOUR, 'cache-offline'), false);
 });
 
 const timestamps = fc.integer({ min: 0, max: 4_102_444_800_000 });

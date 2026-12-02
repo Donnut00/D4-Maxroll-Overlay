@@ -31,14 +31,16 @@ function fallbackMtime(now) {
 }
 
 /**
- * blockerLoadedAt is the time setupAdblock installed the engine, regardless
- * of its source. It is not the disk mtime or the offline retry deadline.
+ * blockerLoadedAt is the time setupAdblock installed the engine. Offline
+ * fallback uses the shorter disk retry interval instead of the usual TTL.
  * @param {boolean} hasBlocker
  * @param {number} blockerLoadedAt
  * @param {number} now
+ * @param {string | null} [source]
  */
-function canReuseEngine(hasBlocker, blockerLoadedAt, now) {
-  return !(!hasBlocker || now - blockerLoadedAt >= MAX_AGE);
+function canReuseEngine(hasBlocker, blockerLoadedAt, now, source) {
+  const maxAge = source === 'cache-offline' ? RETRY_DELAY : MAX_AGE;
+  return !(!hasBlocker || now - blockerLoadedAt >= maxAge);
 }
 
 module.exports = { MAX_AGE, RETRY_DELAY, decideCacheLoad, decideDownloadResult, fallbackMtime, canReuseEngine };

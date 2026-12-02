@@ -248,7 +248,7 @@ async function setupAdblock(ses) {
       blockedCount = 0;
       return;
     }
-    if (!canReuseEngine(!!blocker, blockerLoadedAt, Date.now())) {
+    if (!canReuseEngine(!!blocker, blockerLoadedAt, Date.now(), adblockSource)) {
       const result = await loadBlocker(path.join(app.getPath('userData'), 'adblock-full.bin'));
       if (quitting) return;
       blocker = result.engine;
