@@ -89,11 +89,6 @@ $('opacity').addEventListener('input', (e) => {
 });
 
 // ---------- tier list ----------
-function isHub(url) {
-  try { const u = new URL(url); return (u.origin + u.pathname).replace(/\/+$/, '') === homeUrl.replace(/\/+$/, ''); } catch { return false; }
-}
-function currentTier(url) { return url ? tiers.find(t => url.startsWith(t.url)) || null : null; }
-
 window.overlay.onInit(({ tierlists, homeUrl: hub }) => {
   tiers = tierlists; homeUrl = hub || '';
   const q = $('quick'); q.querySelectorAll('.tab:not(#home)').forEach(n => n.remove());
@@ -126,11 +121,12 @@ window.overlay.onInit(({ tierlists, homeUrl: hub }) => {
 function render() {
   const s = state;
   if (!s || s.url === undefined) return;
-  const hub = isHub(s.url), cur = currentTier(s.url);
+  const { hub, tier: cur, kind } = TierSelection.selectTier(s.url, tiers, homeUrl);
+  const menuUrl = cur ? cur.url : kind === 'hub' ? homeUrl : null;
   const mark = (el, on) => { if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); };
   mark($('home'), hub);
   for (const b of $('quick').querySelectorAll('.tab:not(#home)')) mark(b, !!cur && b.dataset.url === cur.url);
-  for (const b of $('menu').children) mark(b, b.dataset.url === (cur ? cur.url : hub ? homeUrl : null));
+  for (const b of $('menu').children) mark(b, b.dataset.url === menuUrl);
   $('quick-menu-label').textContent = cur ? cur.label : 'Tier list';
 }
 window.overlay.onState((s) => {

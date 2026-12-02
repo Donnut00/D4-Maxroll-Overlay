@@ -14,7 +14,7 @@ module.exports = [
     files: ['src/toolbar.js'],
     languageOptions: {
       sourceType: 'script',
-      globals: { ...globals.browser, overlay: 'readonly' },
+      globals: { ...globals.browser, overlay: 'readonly', TierSelection: 'readonly' },
     },
   },
   // main.js/adblock.js/preload-*.js: contengono funzioni serializzate e iniettate nel DOM
