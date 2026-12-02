@@ -41,7 +41,7 @@ const DEFAULTS = {
   bounds: null, opacity: 1.0, zoomFactor: 1.0, lastUrl: HOME_URL, restoreLastUrl: true,
   adblock: true, snapToGame: false, gameWindowTitle: 'Diablo IV', muteAudio: true,
   hotkey: {
-    toggle: 'CommandOrControl+Shift+M', toggleAlt: 'numdiv', clickThrough: 'CommandOrControl+Shift+N',
+    toggle: 'CommandOrControl+Shift+M', clickThrough: 'CommandOrControl+Shift+N',
     back: 'CommandOrControl+Shift+B', forward: 'CommandOrControl+Shift+F', home: 'CommandOrControl+Shift+H',
     scrollUp: 'CommandOrControl+Shift+PageUp', scrollDown: 'CommandOrControl+Shift+PageDown',
     opacityUp: 'CommandOrControl+Shift+Up', opacityDown: 'CommandOrControl+Shift+Down',
@@ -287,7 +287,7 @@ function moveResizeGrip() {
 // ---------- hotkeys ----------
 function registerHotkeys() {
   const actions = {
-    toggle: toggleOverlay, toggleAlt: toggleOverlay, clickThrough: () => { if (!isVisible()) showOverlay(); setClickThrough(!clickThrough); },
+    toggle: toggleOverlay, clickThrough: () => { if (!isVisible()) showOverlay(); setClickThrough(!clickThrough); },
     back: goBack, forward: goForward, home: goHome,
     scrollUp: () => scrollPage(-1), scrollDown: () => scrollPage(1),
     opacityUp: () => setOpacity(cfg.opacity + 0.1), opacityDown: () => setOpacity(cfg.opacity - 0.1),
