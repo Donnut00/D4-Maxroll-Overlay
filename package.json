@@ -11,6 +11,7 @@
     "prepackage": "node scripts/make-icon.js",
     "package": "electron-builder --win nsis --x64 --publish never",
     "test": "node --test test/*.test.js",
+    "test:dom": "electron integration/electron/dom-harness.js",
     "lint": "eslint src scripts test",
     "typecheck": "tsc -p tsconfig.checkjs.json"
   },

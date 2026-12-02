@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" style="overflow-y:hidden"><head><meta charset="utf-8"><title>Fixture: modal basic</title></head>
+<body class="bg-gray-900 text-white" style="overflow-y:hidden">
+<main><h1>Endgame Tier List</h1><a id="content-link" href="/d4/tierlists/endgame-tier-list">Endgame</a>
+<div style="height:3000px">tall content</div></main>
+<div id="adblock-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
+  <div class="rounded-lg bg-gray-800 p-6">
+    <h3 class="text-xl font-bold">Attention Ad-Block User</h3>
+    <p>Maxroll is supported by ads. Please disable your ad blocker.</p>
+    <button type="button" class="btn">No Thanks</button>
+  </div>
+</div>
+<script>
+  document.querySelector('#adblock-modal button').addEventListener('click', () => {
+    document.getElementById('adblock-modal').remove();
+    document.documentElement.style.overflowY = 'auto';
+    document.body.style.overflowY = 'auto';
+  });
+</script>
+</body></html>

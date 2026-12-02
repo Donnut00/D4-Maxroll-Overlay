@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" style="overflow-y:hidden"><head><meta charset="utf-8"><title>Fixture: modal nested</title></head>
+<body style="overflow-y:hidden">
+<main><h1>Bossing Tier List</h1><a id="content-link" href="/d4/tierlists/bossing-builds-tier-list">Bossing</a>
+<div style="height:3000px">tall content</div></main>
+<div id="backdrop" class="fixed inset-0 z-50 bg-black/70">
+  <div class="flex h-full items-center justify-center">
+    <div role="dialog" aria-modal="true" class="fixed inset-0 m-auto h-64 w-96 bg-gray-800 p-6">
+      <h3>Attention Ad-Block User</h3>
+      <p>Please whitelist maxroll.gg.</p>
+      <div role="button" tabindex="0" id="dismiss">No Thanks</div>
+    </div>
+  </div>
+</div>
+<script>
+  document.getElementById('dismiss').addEventListener('click', () => {
+    document.getElementById('backdrop').remove();
+    document.documentElement.style.overflowY = 'auto';
+    document.body.style.overflowY = 'auto';
+  });
+</script>
+</body></html>

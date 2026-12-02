@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture: modal added late</title></head>
+<body>
+<main><h1>Push Tier List</h1><a id="content-link" href="/d4/tierlists/push-tier-list">Push</a>
+<div style="height:3000px">tall content</div></main>
+<script>
+  setTimeout(() => {
+    document.documentElement.style.overflowY = 'hidden';
+    document.body.style.overflowY = 'hidden';
+    const m = document.createElement('div');
+    m.id = 'adblock-modal';
+    m.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/80';
+    m.innerHTML = '<div class="p-6 bg-gray-800"><h3>Attention Ad-Block User</h3><button type="button">No Thanks</button></div>';
+    m.querySelector('button').addEventListener('click', () => {
+      m.remove();
+      document.documentElement.style.overflowY = 'auto';
+      document.body.style.overflowY = 'auto';
+    });
+    document.body.appendChild(m);
+  }, 1200);
+</script>
+</body></html>

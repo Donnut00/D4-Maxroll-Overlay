@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" style="overflow-y:hidden"><head><meta charset="utf-8"><title>Fixture: modal click ignored</title></head>
+<body style="overflow-y:hidden">
+<main><h1>Leveling Tier List</h1><a id="content-link" href="/d4/tierlists/leveling-tier-list">Leveling</a>
+<div style="height:3000px">tall content</div></main>
+<div id="adblock-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
+  <div class="p-6 bg-gray-800">
+    <h3>Attention Ad-Block User</h3>
+    <button type="button" id="dismiss">No Thanks</button>
+  </div>
+</div>
+<script>
+  // The click is counted but the page never removes the modal nor unlocks scroll.
+  window.__clicks = 0;
+  document.getElementById('dismiss').addEventListener('click', () => { window.__clicks++; });
+</script>
+</body></html>
