@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { randomUUID } = require('node:crypto');
 const { MAX_AGE, PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal } = require('./adblock');
 const { isHttpUrl } = require('./domain/web-url');
+const { HOME_URL, bounded, parseConfigText, normalizeConfig, chooseStartUrl } = require('./domain/overlay-config');
 const { MIN_WIDTH, MIN_HEIGHT, rightPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
 const { decodeNavCommand, decodePanelCommand, decodeResizeCommand } = require('./domain/ipc-command');
 const TOOLBAR_FILE = path.join(__dirname, 'toolbar.html');
@@ -25,7 +26,6 @@ function installWheelZoom(signal) {
   }, { capture: true, passive: false });
 }
 
-const HOME_URL = 'https://maxroll.gg/d4/tierlists';
 const TIERLISTS = [
   { id: 'endgame', label: 'Endgame', url: 'https://maxroll.gg/d4/tierlists/endgame-tier-list' },
   { id: 'bossing', label: 'Bossing', url: 'https://maxroll.gg/d4/tierlists/bossing-builds-tier-list' },
@@ -40,17 +40,6 @@ const SMOKE = ARGV.includes('--smoke-test');
 const DEVTOOLS = ARGV.includes('--devtools');
 const PARTITION = SMOKE ? 'maxroll-smoke' : 'persist:maxroll';
 
-const DEFAULTS = {
-  bounds: null, opacity: 1.0, zoomFactor: 1.0, lastUrl: HOME_URL, restoreLastUrl: true,
-  adblock: true, snapToGame: false, gameWindowTitle: 'Diablo IV', muteAudio: true,
-  hotkey: {
-    toggle: 'CommandOrControl+Shift+M', clickThrough: 'CommandOrControl+Shift+N',
-    back: 'CommandOrControl+Shift+B', forward: 'CommandOrControl+Shift+F', home: 'CommandOrControl+Shift+H',
-    scrollUp: 'CommandOrControl+Shift+PageUp', scrollDown: 'CommandOrControl+Shift+PageDown',
-    opacityUp: 'CommandOrControl+Shift+Up', opacityDown: 'CommandOrControl+Shift+Down',
-  },
-};
-
 let cfgPath, cfg;
 let win, toolbar, content, grip, tray;
 let resizeDrag, pendingStartUrl, focusRetry;
@@ -62,17 +51,9 @@ const failedHotkeys = [];
 // ---------- config ----------
 function loadConfig() {
   cfgPath = path.join(app.getPath('userData'), 'config.json');
-  let c = {};
-  try { c = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); } catch (_) {}
-  if (!c || typeof c !== 'object' || Array.isArray(c)) c = {};
-  cfg = { ...DEFAULTS, ...c, hotkey: { ...DEFAULTS.hotkey, ...(c.hotkey || {}) } };
-  cfg.opacity = bounded(cfg.opacity, 0.35, 1, DEFAULTS.opacity);
-  cfg.zoomFactor = bounded(cfg.zoomFactor, 0.3, 3, DEFAULTS.zoomFactor);
-  cfg.adblock = cfg.adblock !== false;
-  cfg.muteAudio = cfg.muteAudio !== false;
-  cfg.gameWindowTitle = typeof cfg.gameWindowTitle === 'string' && cfg.gameWindowTitle.trim() && !cfg.gameWindowTitle.includes('\0')
-    ? cfg.gameWindowTitle.trim() : DEFAULTS.gameWindowTitle;
-  if (SMOKE) cfg = { ...cfg, adblock: true, bounds: null, opacity: 1, zoomFactor: 1, snapToGame: false, hotkey: DEFAULTS.hotkey };
+  let text;
+  try { text = fs.readFileSync(cfgPath, 'utf8'); } catch (_) {}
+  cfg = normalizeConfig(parseConfigText(text), { smoke: SMOKE });
   if (!SMOKE && !fs.existsSync(cfgPath)) saveNow();
 }
 function saveNow() {
@@ -162,7 +143,6 @@ function snapToGame() {
 }
 
 // ---------- helpers ----------
-function bounded(n, min, max, fallback) { return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback; }
 function defaultWorkArea() {
   const game = gameBounds();
   const display = game ? screen.getDisplayMatching(game) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -511,7 +491,7 @@ else {
     loadConfig();
     initWin32();
     setupIpc();
-    if (!SMOKE) pendingStartUrl = cfg.restoreLastUrl && isHttpUrl(cfg.lastUrl) ? cfg.lastUrl : HOME_URL;
+    if (!SMOKE) pendingStartUrl = chooseStartUrl(cfg, isHttpUrl);
     createWindow();
     const hk = registerHotkeys();
     recoveryHotkey = hk.toggle.registered || hk.clickThrough.registered;
