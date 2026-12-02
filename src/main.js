@@ -11,6 +11,10 @@ const { HOME_URL, bounded, parseConfigText, normalizeConfig, chooseStartUrl } = 
 const { MIN_WIDTH, MIN_HEIGHT, rightPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
 const { decodeNavCommand, decodePanelCommand, decodeResizeCommand } = require('./domain/ipc-command');
 const { shouldRetryFocus } = require('./domain/game-window-match');
+const {
+  recoveryHotkeyAvailable, clickThroughAvailable, effectiveOpacity, toggleAction,
+  decideSetClickThrough, decideHide, decideShow, decideClickThroughToggle, panelOpenAllowed, decideWheelZoom,
+} = require('./domain/overlay-lifecycle');
 const { initWin32 } = require('./win32-game-window');
 const TOOLBAR_FILE = path.join(__dirname, 'toolbar.html');
 const TOOLBAR_URL = pathToFileURL(TOOLBAR_FILE).href;
@@ -119,7 +123,7 @@ function sendState() {
   toolbar.webContents.send('state', {
     canGoBack: nav().canGoBack(), canGoForward: nav().canGoForward(),
     url: wc.getURL(), title: wc.getTitle(), zoom: cfg.zoomFactor, opacity: cfg.opacity,
-    clickThrough, clickThroughAvailable: !!tray || recoveryHotkey, loading: wc.isLoading(),
+    clickThrough, clickThroughAvailable: clickThroughAvailable({ tray: !!tray, recoveryHotkey }), loading: wc.isLoading(),
     adblock: cfg.adblock, adblockStatus, blockedCount,
   });
 }
@@ -136,45 +140,53 @@ function applyZoom(z) {
   content.webContents.setZoomFactor(cfg.zoomFactor);
   save(); sendState();
 }
-function effectiveOpacity() { return clickThrough ? Math.min(cfg.opacity, 0.6) : cfg.opacity; }
-function applyOpacity() { if (win && !win.isDestroyed()) win.setOpacity(effectiveOpacity()); }
+function applyOpacity() { if (win && !win.isDestroyed()) win.setOpacity(effectiveOpacity(clickThrough, cfg.opacity)); }
 function setOpacity(o) { cfg.opacity = bounded(o, 0.35, 1, cfg.opacity); applyOpacity(); save(); sendState(); }
 
+const overlayEffects = {
+  closePanel, focusGame, snapToGame, applyOpacity, refreshTray, sendState,
+  restore: () => win.restore(),
+  show: () => win.show(),
+  showInactive: () => win.showInactive(),
+  hide: () => win.hide(),
+  blur: () => win.blur(),
+  setAlwaysOnTop: () => win.setAlwaysOnTop(true, 'screen-saver'),
+  'setBackgroundThrottling(true)': () => content.webContents.setBackgroundThrottling(true),
+  'setBackgroundThrottling(false)': () => content.webContents.setBackgroundThrottling(false),
+  'setIgnoreMouseEvents(true,forward)': () => win.setIgnoreMouseEvents(true, { forward: true }),
+  'setIgnoreMouseEvents(false)': () => win.setIgnoreMouseEvents(false),
+  focusWindowAndContent: () => { win.focus(); content.webContents.focus(); },
+  'setClickThrough(false,false)': () => setClickThrough(false, false),
+};
+/** @param {(keyof typeof overlayEffects)[]} effects */
+function runOverlayEffects(effects) {
+  for (const effect of effects) overlayEffects[effect]();
+}
 function showOverlay() {
-  if (!windowOpen()) return;
-  if (win.isMinimized()) win.restore();
-  if (clickThrough) win.showInactive(); else win.show();
-  win.setAlwaysOnTop(true, 'screen-saver');
-  content.webContents.setBackgroundThrottling(false);
-  snapToGame();
-  if (!clickThrough) { win.focus(); content.webContents.focus(); }
-  refreshTray(); sendState();
+  const open = !!windowOpen();
+  const { effects } = decideShow({ windowOpen: open, minimized: open && win.isMinimized(), clickThrough });
+  runOverlayEffects(effects);
 }
 function hideOverlay() {
-  if (!windowOpen() || (!tray && !recoveryHotkey)) return;
-  if (clickThrough) setClickThrough(false, false);
-  closePanel();
-  win.hide();
-  content.webContents.setBackgroundThrottling(true);
-  focusGame();
-  refreshTray();
+  const { effects } = decideHide({ windowOpen: !!windowOpen(), clickThrough, tray: !!tray, recoveryHotkey });
+  runOverlayEffects(effects);
 }
-function toggleOverlay() { if (isVisible()) hideOverlay(); else showOverlay(); }
+function toggleOverlay() { if (toggleAction(!!isVisible()) === 'hide') hideOverlay(); else showOverlay(); }
 function setClickThrough(on, refocus = true) {
-  if (!windowOpen() || (on && !tray && !recoveryHotkey)) return;
-  clickThrough = !!on;
+  const open = !!windowOpen();
+  const decision = decideSetClickThrough({
+    on, refocus, windowOpen: open, visible: open && !on && refocus && !!isVisible(), tray: !!tray, recoveryHotkey,
+  });
+  if (!decision.apply) return;
+  clickThrough = decision.clickThrough;
   resizeDrag = null;
-  if (clickThrough) closePanel();
-  if (clickThrough) {
-    win.setIgnoreMouseEvents(true, { forward: true });
-    win.blur();
-    focusGame();
-  } else {
-    win.setIgnoreMouseEvents(false);
-    if (refocus && isVisible()) { win.focus(); content.webContents.focus(); }
-  }
-  applyOpacity();
-  refreshTray(); sendState();
+  runOverlayEffects(decision.effects);
+}
+function toggleClickThrough(reveal) {
+  // IPC toggles without showing a hidden overlay; hotkey and tray may reveal it.
+  const { showFirst, requestedClickThrough } = decideClickThroughToggle({ visible: !reveal || !!isVisible(), clickThrough });
+  if (showFirst) showOverlay();
+  setClickThrough(requestedClickThrough);
 }
 function scrollPage(dir) {
   content.webContents.executeJavaScript(
@@ -194,7 +206,7 @@ function moveResizeGrip() {
 // ---------- hotkeys ----------
 function registerHotkeys() {
   const actions = {
-    toggle: toggleOverlay, clickThrough: () => { if (!isVisible()) showOverlay(); setClickThrough(!clickThrough); },
+    toggle: toggleOverlay, clickThrough: () => toggleClickThrough(true),
     back: goBack, forward: goForward, home: goHome,
     scrollUp: () => scrollPage(-1), scrollDown: () => scrollPage(1),
     opacityUp: () => setOpacity(cfg.opacity + 0.1), opacityDown: () => setOpacity(cfg.opacity - 0.1),
@@ -217,7 +229,7 @@ function refreshTray() {
   const tl = TIERLISTS.map(t => ({ label: t.label, click: () => { showOverlay(); loadUrl(t.url); } }));
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: isVisible() ? 'Nascondi' : 'Mostra', click: toggleOverlay },
-    { label: 'Click-through', type: 'checkbox', checked: clickThrough, click: () => { if (!isVisible()) showOverlay(); setClickThrough(!clickThrough); } },
+    { label: 'Click-through', type: 'checkbox', checked: clickThrough, click: () => toggleClickThrough(true) },
     { label: 'AdBlock' + (adblockStatus === 'failed' ? ' (non disponibile)' : ''), type: 'checkbox',
       checked: cfg.adblock, enabled: adblockStatus !== 'loading', click: toggleAdblock },
     { type: 'separator' },
@@ -360,7 +372,10 @@ function createWindow() {
     wheelReading = true;
     try {
       const steps = await runIsolated(wc, 'window.__d4TakeWheel?.()');
-      if (windowOpen() && id === documentId && Number.isSafeInteger(steps) && steps) applyZoom(cfg.zoomFactor + steps * 0.1);
+      const zoom = decideWheelZoom({
+        windowOpen: !!windowOpen(), documentId: id, currentDocumentId: documentId, steps, zoomFactor: cfg.zoomFactor,
+      });
+      if (zoom !== null) applyZoom(zoom);
     } catch { /* Frame navigated or closed. */ }
     finally {
       wheelReading = false;
@@ -405,7 +420,7 @@ function setupIpc() {
   ipcMain.on('panel', (e, open, height) => {
     if (!isViewSender(e, toolbar, TOOLBAR_URL)) return;
     const command = decodePanelCommand(open, height);
-    if (!command || (command.type === 'panel-open' && clickThrough)) return;
+    if (!command || (command.type === 'panel-open' && !panelOpenAllowed(clickThrough))) return;
     panelH = command.type === 'panel-close' ? 0 : command.height; layout();
   });
   ipcMain.on('nav', (e, a, arg) => {
@@ -420,7 +435,7 @@ function setupIpc() {
       case 'zoom-in': applyZoom(cfg.zoomFactor + 0.1); break; case 'zoom-out': applyZoom(cfg.zoomFactor - 0.1); break;
       case 'zoom-reset': applyZoom(1); break;
       case 'opacity': setOpacity(command.opacity); break;
-      case 'click-through': setClickThrough(!clickThrough); break;
+      case 'click-through': toggleClickThrough(false); break;
       case 'adblock': void toggleAdblock(); break;
       case 'hide': hideOverlay(); break;
       case 'quit': app.quit(); break;
@@ -441,7 +456,7 @@ else {
     if (!SMOKE) pendingStartUrl = chooseStartUrl(cfg, isHttpUrl);
     createWindow();
     const hk = registerHotkeys();
-    recoveryHotkey = hk.toggle.registered || hk.clickThrough.registered;
+    recoveryHotkey = recoveryHotkeyAvailable({ toggle: hk.toggle, clickThrough: hk.clickThrough });
     try { tray = new Tray(makeIcon().resize({ width: 16, height: 16 })); tray.on('double-click', toggleOverlay); refreshTray(); } catch (e) { console.warn('tray', e.message); }
     const adblockReady = setupAdblock(content.webContents.session);
     showOverlay();
