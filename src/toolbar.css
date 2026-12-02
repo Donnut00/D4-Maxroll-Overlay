@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 44px; overflow: hidden; background: #0f0f10; color: #e8e8e8; font: 13px "Segoe UI", sans-serif; user-select: none; }
+#bar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px; border-bottom: 2px solid #ff7a1a; -webkit-app-region: drag; }
+#bar > * { -webkit-app-region: no-drag; }
+#drag { -webkit-app-region: drag !important; flex: 0 0 14px; height: 32px; background: repeating-linear-gradient(90deg, #333 0 2px, transparent 2px 5px); opacity: .6; }
+#quick { display: flex; gap: 4px; -webkit-app-region: drag; }
+#quick > * { -webkit-app-region: no-drag; }
+button { height: 32px; min-width: 32px; padding: 0 8px; background: #1b1b1d; color: #e8e8e8; border: 1px solid #333; border-radius: 5px; cursor: pointer; font-size: 14px; }
+button.wide { padding: 0 10px; font-size: 12px; }
+button.q { font-size: 12px; color: #ffb070; }
+button:hover:not(:disabled) { background: #ff7a1a; color: #111; border-color: #ff7a1a; }
+button:disabled { opacity: .35; cursor: default; }
+button.on { background: #ff7a1a; color: #111; font-weight: 600; }
+button.danger:hover { background: #d9322b; border-color: #d9322b; color: #fff; }
+button.arm { background: #d9322b; color: #fff; }
+#url { flex: 1 1 120px; min-width: 80px; height: 32px; background: #19191b; color: #e8e8e8; border: 1px solid #333; border-radius: 5px; padding: 0 8px; font-size: 12px; }
+#url:focus { outline: none; border-color: #ff7a1a; }
+#opacity { width: 80px; accent-color: #ff7a1a; height: 32px; }
+#ctbadge { display: none; position: fixed; left: 0; right: 0; bottom: 0; text-align: center; background: #ff7a1a; color: #111; font-weight: 700; font-size: 11px; line-height: 14px; }
+body.ct #ctbadge { display: block; }
+body.ct #bar { opacity: .5; }

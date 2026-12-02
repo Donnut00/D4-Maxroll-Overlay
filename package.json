@@ -1,0 +1,21 @@
+{
+  "name": "d4-maxroll-overlay",
+  "productName": "D4MaxrollOverlay",
+  "version": "1.0.0",
+  "description": "Overlay always-on-top per Diablo IV che naviga maxroll.gg",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "package": "node scripts/package.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "koffi": "^3.4.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.6.0"
+  }
+}
