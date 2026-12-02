@@ -19,3 +19,21 @@ button.arm { background: #d9322b; color: #fff; }
 #ctbadge { display: none; position: fixed; left: 0; right: 0; bottom: 0; text-align: center; background: #ff7a1a; color: #111; font-weight: 700; font-size: 11px; line-height: 14px; }
 body.ct #ctbadge { display: block; }
 body.ct #bar { opacity: .5; }
+#quick-menu, .ct-short { display: none; }
+#quick-menu { height: 32px; color: #ffb070; background: #1b1b1d; border: 1px solid #333; border-radius: 5px; }
+#adblock { white-space: nowrap; }
+@media (max-width: 930px) {
+  #quick { display: none; }
+  #quick-menu { display: block; width: 52px; }
+}
+@media (max-width: 600px) {
+  #bar { gap: 2px; padding: 0 4px; }
+  button, button.wide { min-width: 25px; padding: 0 3px; }
+  button.wide { font-size: 11px; }
+  #drag { flex-basis: 8px; }
+  #quick-menu { width: 42px; }
+  #url { min-width: 36px; padding: 0 3px; }
+  #opacity { width: 38px; min-width: 38px; margin: 0 2px; }
+  .ct-full { display: none; }
+  .ct-short { display: inline; }
+}

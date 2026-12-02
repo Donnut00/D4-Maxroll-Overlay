@@ -12,12 +12,14 @@
   <button id="home" title="Home tier list (Ctrl+Shift+H)">⌂</button>
   <button id="reload" title="Ricarica">⟳</button>
   <span id="quick"></span>
-  <input id="url" type="text" spellcheck="false" title="URL o testo da cercare su Maxroll. Invio per andare">
+  <select id="quick-menu" title="Tier list" aria-label="Tier list"><option value="">Tier</option></select>
+  <input id="url" type="text" spellcheck="false" maxlength="8192" placeholder="https://…" aria-label="Indirizzo web" title="URL HTTP o HTTPS. Invio per andare">
   <button id="zout" title="Zoom −">−</button>
   <button id="zval" class="wide" title="Reimposta zoom">100%</button>
   <button id="zin" title="Zoom +">+</button>
   <input id="opacity" type="range" min="0.35" max="1" step="0.05" value="1" title="Opacità (Ctrl+Shift+↑/↓)">
-  <button id="ct" class="wide" title="Click-through (Ctrl+Shift+N): il mouse passa attraverso l'overlay">Click-through</button>
+  <button id="adblock" class="wide" aria-pressed="false" title="AdBlock">AdBlock</button>
+  <button id="ct" class="wide" aria-label="Click-through" aria-pressed="false" title="Click-through (Ctrl+Shift+N): il mouse passa attraverso l'overlay"><span class="ct-full">Click-through</span><span class="ct-short">CT</span></button>
   <div id="drag" title="Trascina per spostare"></div>
   <button id="hide" title="Nascondi (Ctrl+Shift+M)">_</button>
   <button id="quit" class="danger" title="Chiudi l'overlay (clicca due volte)">✕</button>

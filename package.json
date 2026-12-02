@@ -5,11 +5,15 @@
   "description": "Overlay always-on-top per Diablo IV che naviga maxroll.gg",
   "main": "src/main.js",
   "scripts": {
+    "postinstall": "node scripts/install-electron.js",
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "package": "node scripts/package.js"
   },
   "license": "MIT",
+  "allowScripts": {
+    "koffi@3.4.0": true
+  },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
     "koffi": "^3.4.0"

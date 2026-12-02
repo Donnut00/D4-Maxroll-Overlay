@@ -3,13 +3,14 @@
 Overlay sempre in primo piano per **Diablo IV** che mostra [maxroll.gg](https://maxroll.gg/d4/tierlists) senza fare alt-tab. Pensato per essere usato con trackpad/giroscopio dello Steam Controller (emulazione mouse via Steam Input).
 
 ## Requisiti
-- Windows 10/11, Node.js (solo per sviluppo; l'exe impacchettato non lo richiede).
+- Windows 10/11, Node.js ≥22.12 e npm (solo per sviluppo; l'exe impacchettato non li richiede). Verificato con Node 24 e npm 11.
 - **Diablo IV in modalità "Finestra a schermo intero" (borderless).** L'overlay NON può apparire sopra lo schermo intero esclusivo.
 
 ## Avvio
 - `start.bat` (usa l'exe in `dist\D4MaxrollOverlay-win32-x64\` se esiste, altrimenti `npx electron .`)
-- oppure `npm install` + `npm start`; `npm run package` crea l'exe; `npm run smoke` esegue lo smoke test.
-- Flag: `--devtools` (DevTools sul contenuto), `--smoke-test`.
+- oppure `npm install` + `npm start`; `npm run package` aggiorna `dist\D4MaxrollOverlay-win32-x64\D4MaxrollOverlay.exe` (chiudi l'app prima di ricompilare).
+- `npm install` approva solo l'install script di `koffi@3.4.0` e il progetto prepara il binario Electron con il suo installer. Se aggiorni Koffi, rivedi e aggiorna la voce in `allowScripts`.
+- Flag: `--devtools` (DevTools sul contenuto), `--smoke-test`. `npm run smoke` esegue il test sulla pagina live; salva `smoke/result.json` e `smoke/smoke.png` nel progetto o accanto all'exe. Chiudi l'overlay prima del test. Lo smoke usa una sessione web in memoria e non riscrive `config.json`.
 - Una seconda istanza mostra semplicemente la prima.
 
 ## Hotkey globali (modificabili in config.json)
@@ -22,20 +23,25 @@ Overlay sempre in primo piano per **Diablo IV** che mostra [maxroll.gg](https://
 | Ctrl+Shift+PageUp / PageDown | Scorri pagina su/giù |
 | Ctrl+Shift+Su / Giù | Opacità ±0.1 |
 
-Altro: pulsanti laterali del mouse = indietro/avanti, Alt+←/→, Ctrl+rotella = zoom (salvato).
+Altro: pulsanti laterali del mouse = indietro/avanti, Alt+←/→, Ctrl+rotella sul contenuto = zoom (salvato). Se la finestra è stretta, le cinque tier list sono nel menu **Tier**.
+
+## AdBlock
+AdBlock è attivo di default. Usa Ghostery con le liste complete (EasyList, EasyPrivacy, filtri uBlock Origin e filtri per fastidi e avvisi sui cookie), senza caricare estensioni. Applica sia blocco di rete sia filtri cosmetici. La toolbar mostra quante richieste sono state bloccate nella pagina corrente; dal pulsante o dal tray puoi cambiare l'impostazione e ricaricare la pagina. Su Maxroll l'overlay chiude automaticamente «Attention Ad-Block User» con il pulsante «No Thanks», lasciando al sito il ripristino dello scroll.
+
+Le liste sono salvate in `adblock-full.bin` nella cartella dati dell'app. Vengono aggiornate all'avvio o alla riattivazione se la cache ha più di 24 ore; offline si usa l'ultima cache valida. Il primo download richiede accesso a GitHub: senza rete e senza una cache valida, la toolbar segnala che il filtro non è disponibile ma non cancella la preferenza.
 
 ## Tray
-Menu: Mostra/Nascondi, Click-through, Tier list (Endgame, Bossing, Leveling, Push, Speedfarm), Reset posizione, Apri config, Esci. Doppio click = mostra/nascondi. Se una hotkey non si registra (già usata da un'altra app) lo trovi nel tooltip dell'icona.
+Menu: Mostra/Nascondi, Click-through, AdBlock, Tier list (Endgame, Bossing, Leveling, Push, Speedfarm), Reset posizione, Apri config, Esci. Doppio click = mostra/nascondi. Se una hotkey non si registra (per esempio se è già usata), lo trovi nel tooltip. Se Ctrl+Shift+N non risponde, disattiva Click-through dal tray.
 
 ## config.json
-Percorso: `%APPDATA%\d4-maxroll-overlay\config.json` (o `D4MaxrollOverlay` per l'exe; usa "Apri config" dal tray).
+Percorso predefinito: `%APPDATA%\D4MaxrollOverlay\config.json` (usa «Apri config» dal tray per verificare).
 - `bounds`, `opacity`, `zoomFactor`, `lastUrl` – salvati automaticamente
 - `restoreLastUrl` (true) – se false parte sempre dalla home
-- `adblock` (true) – blocco pubblicità/tracker (Ghostery); se offline prosegue senza
+- `adblock` (true) – preferenza modificabile anche a runtime dalla toolbar e dal tray
 - `snapToGame` (false) – al mostrare, posiziona l'overlay sulla metà destra della finestra di Diablo IV
 - `hotkey` – accelerator Electron per ogni azione (`toggle`, `clickThrough`, `back`, `forward`, `home`, `scrollUp`, `scrollDown`, `opacityUp`, `opacityDown`)
 
-Riavvia l'app dopo aver modificato il file.
+Per modificare il file a mano, aprilo dal tray, chiudi l'app, salva il file e riavvia.
 
 ## Steam Controller / Steam Input
 > I passaggi sono **indicativi**: nomi dei menu e opzioni possono variare tra versioni di Steam.
