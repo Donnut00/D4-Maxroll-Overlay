@@ -62,8 +62,9 @@ function fitBounds(b, workAreaFor, defaultWorkArea) {
  * @returns {Bounds}
  */
 function snapRect(game) {
-  const half = Math.floor(game.width / 2);
-  return { ...game, x: game.x + half, width: game.width - half };
+  const width = Math.round(game.width);
+  const half = Math.floor(width / 2);
+  return { ...game, x: Math.round(game.x) + half, y: Math.round(game.y), width: width - half, height: Math.round(game.height) };
 }
 
 /**

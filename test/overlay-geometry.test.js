@@ -125,7 +125,7 @@ test('snapRect: metà destra del gioco, larghezza dispari/frazionaria', () => {
   assert.deepEqual(g.snapRect(R(100, 50, 1921, 1080)), R(1060, 50, 961, 1080));
   assert.deepEqual(g.snapRect(R(0, 0, 1000, 500)), R(500, 0, 500, 500));
   assert.deepEqual(g.snapRect(R(-1920, 0, 1001, 500)), R(-1420, 0, 501, 500));
-  assert.deepEqual(g.snapRect(R(0, 0, 1000.5, 500)), R(500, 0, 500.5, 500), 'floor sulla metà');
+  assert.deepEqual(g.snapRect(R(0, 0, 1000.5, 500)), R(500, 0, 501, 500), 'arrotonda prima di calcolare la metà');
   assert.deepEqual(g.snapRect(/** @type {Bounds} */ ({ ...R(0, 0, 1, 1), extra: 7 })), { ...R(0, 0, 1, 1), x: 0, width: 1, extra: 7 }, 'chiavi extra conservate');
 });
 
@@ -134,8 +134,7 @@ test('snapToGame (snapRect + fitBounds)', () => {
   assert.deepEqual(snap(R(0, 0, 1921, 1080), WA), R(959, 0, 961, 1040), 'clamp ad area; metà dispari');
   assert.deepEqual(snap(R(1920, 0, 1280, 720), R(1920, 0, 1280, 720)), R(2560, 0, 640, 720), 'secondo monitor');
   assert.deepEqual(snap(R(0, 0, 801, 600), WA), R(400, 0, 480, 600), 'minimo 480 oltre la metà');
-  // SOSPETTO: rect gioco non intero (DPI frazionario) -> fitBounds lo scarta e usa il default
-  assert.deepEqual(snap(R(0, 0, 1500.5, 800), WA), R(960, 0, 960, 1040));
+  assert.deepEqual(snap(R(40.6, 20.4, 1501.6, 800.6), WA), R(792, 20, 751, 801), 'DIP frazionari: metà destra del gioco, non default');
 });
 
 test('resizeGripBounds: delta cursore, minimi, limite area', () => {
