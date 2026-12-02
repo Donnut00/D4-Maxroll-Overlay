@@ -4,9 +4,11 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('node:url');
 const { randomUUID } = require('node:crypto');
-const { loadBlocker, dismissMaxrollModal } = require('./adblock');
+const { MAX_AGE, PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal } = require('./adblock');
 const TOOLBAR_FILE = path.join(__dirname, 'toolbar.html');
 const TOOLBAR_URL = pathToFileURL(TOOLBAR_FILE).href;
+const GRIP_FILE = path.join(__dirname, 'resize-grip.html');
+const GRIP_URL = pathToFileURL(GRIP_FILE).href;
 const ISOLATED_WORLD = 1001;
 const WHEEL_SIGNAL = `D4OverlayZoom:${randomUUID()}`;
 function installWheelZoom(signal) {
@@ -29,6 +31,7 @@ const TIERLISTS = [
   { id: 'speedfarm', label: 'Speedfarm', url: 'https://maxroll.gg/d4/tierlists/speedfarming-tier-list' },
 ];
 const TOOLBAR_H = 44;
+const GRIP_SIZE = 20, MIN_WIDTH = 480, MIN_HEIGHT = 400;
 const ARGV = process.argv.slice(1);
 const SMOKE = ARGV.includes('--smoke-test');
 const DEVTOOLS = ARGV.includes('--devtools');
@@ -36,7 +39,7 @@ const PARTITION = SMOKE ? 'maxroll-smoke' : 'persist:maxroll';
 
 const DEFAULTS = {
   bounds: null, opacity: 1.0, zoomFactor: 1.0, lastUrl: HOME_URL, restoreLastUrl: true,
-  adblock: true, snapToGame: false,
+  adblock: true, snapToGame: false, gameWindowTitle: 'Diablo IV', muteAudio: true,
   hotkey: {
     toggle: 'CommandOrControl+Shift+M', clickThrough: 'CommandOrControl+Shift+N',
     back: 'CommandOrControl+Shift+B', forward: 'CommandOrControl+Shift+F', home: 'CommandOrControl+Shift+H',
@@ -46,9 +49,10 @@ const DEFAULTS = {
 };
 
 let cfgPath, cfg;
-let win, toolbar, content, tray;
+let win, toolbar, content, grip, tray;
+let resizeDrag, pendingStartUrl, focusRetry;
 let clickThrough = false, saveTimer = null, quitting = false;
-let adblockStatus = 'off', adblockSource = null, blocker, blockedCount = 0, stateTimer = null;
+let adblockStatus = 'off', adblockSource = null, blocker, blockerLoadedAt = 0, blockedCount = 0, stateTimer = null;
 let recoveryHotkey = false;
 const failedHotkeys = [];
 
@@ -62,6 +66,9 @@ function loadConfig() {
   cfg.opacity = bounded(cfg.opacity, 0.35, 1, DEFAULTS.opacity);
   cfg.zoomFactor = bounded(cfg.zoomFactor, 0.3, 3, DEFAULTS.zoomFactor);
   cfg.adblock = cfg.adblock !== false;
+  cfg.muteAudio = cfg.muteAudio !== false;
+  cfg.gameWindowTitle = typeof cfg.gameWindowTitle === 'string' && cfg.gameWindowTitle.trim() && !cfg.gameWindowTitle.includes('\0')
+    ? cfg.gameWindowTitle.trim() : DEFAULTS.gameWindowTitle;
   if (SMOKE) cfg = { ...cfg, adblock: true, bounds: null, opacity: 1, zoomFactor: 1, snapToGame: false, hotkey: DEFAULTS.hotkey };
   if (!SMOKE && !fs.existsSync(cfgPath)) saveNow();
 }
@@ -82,7 +89,12 @@ function initWin32() {
   try {
     const koffi = require('koffi');
     const lib = koffi.load('user32.dll');
+    const WNDENUMPROC = koffi.proto('int __stdcall WNDENUMPROC(void* h, intptr_t param)');
     u32 = {
+      EnumWindows: lib.func('EnumWindows', 'int', [koffi.pointer(WNDENUMPROC), 'intptr_t']),
+      IsWindowVisible: lib.func('int __stdcall IsWindowVisible(void* h)'),
+      GetWindowTextW: lib.func('int __stdcall GetWindowTextW(void* h, void* text, int length)'),
+      keybd_event: lib.func('void __stdcall keybd_event(uint8_t key, uint8_t scan, uint32_t flags, uintptr_t extra)'),
       FindWindowW: lib.func('void* __stdcall FindWindowW(const char16_t* cls, const char16_t* name)'),
       SetForegroundWindow: lib.func('bool __stdcall SetForegroundWindow(void* h)'),
       ShowWindow: lib.func('bool __stdcall ShowWindow(void* h, int cmd)'),
@@ -93,29 +105,58 @@ function initWin32() {
       const RECT = koffi.struct('RECT', { left: 'int', top: 'int', right: 'int', bottom: 'int' });
       u32.GetWindowRect = lib.func('bool __stdcall GetWindowRect(void* h, _Out_ RECT* r)');
     } catch (_) {}
-  } catch (e) { console.warn('koffi non disponibile:', e.message); u32 = null; }
+  } catch { u32 = null; }
+}
+function findGameWindow() {
+  if (!u32) return null;
+  try {
+    const title = cfg.gameWindowTitle;
+    const exact = u32.FindWindowW(null, title);
+    if (exact) return exact;
+    const text = Buffer.alloc((title.length + 1) * 2);
+    let match = null;
+    u32.EnumWindows(h => {
+      if (!u32.IsWindowVisible(h)) return 1;
+      const length = u32.GetWindowTextW(h, text, title.length + 1);
+      if (text.toString('utf16le', 0, length * 2).startsWith(title)) { match = h; return 0; }
+      return 1;
+    }, 0);
+    return match;
+  } catch { return null; }
 }
 function focusGame() {
-  if (!u32) return;
+  clearTimeout(focusRetry);
+  const h = findGameWindow();
+  if (!h) return;
   try {
-    const h = u32.FindWindowW(null, 'Diablo IV');
-    if (!h) return;
     if (u32.IsIconic(h)) u32.ShowWindow(h, 9);
-    u32.SetForegroundWindow(h);
-  } catch (e) { console.warn('focusGame', e.message); }
+    if (u32.SetForegroundWindow(h)) return;
+    const VK_MENU = 0x12, KEYEVENTF_KEYUP = 0x0002;
+    u32.keybd_event(VK_MENU, 0, 0, 0);
+    u32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+    focusRetry = setTimeout(() => {
+      if (windowOpen() && (!isVisible() || clickThrough)) {
+        try { const target = findGameWindow(); if (target) u32.SetForegroundWindow(target); } catch {}
+      }
+    }, 50);
+  } catch {}
+}
+function gameBounds() {
+  const h = findGameWindow();
+  if (!h || !u32.GetWindowRect || u32.IsIconic(h)) return null;
+  try {
+    const r = {};
+    if (u32.GetWindowRect(h, r) && r.right > r.left && r.bottom > r.top) {
+      return screen.screenToDipRect(null, { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top });
+    }
+  } catch {}
+  return null;
 }
 function snapToGame() {
-  if (!cfg.snapToGame || !u32 || !u32.GetWindowRect) return;
-  try {
-    const h = u32.FindWindowW(null, 'Diablo IV');
-    if (!h) return;
-    const r = {};
-    if (u32.GetWindowRect(h, r)) {
-      const game = screen.screenToDipRect(null, { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top });
-      const half = Math.floor(game.width / 2);
-      win.setBounds(fitBounds({ ...game, x: game.x + half, width: game.width - half }));
-    }
-  } catch (_) {}
+  const game = cfg.snapToGame && gameBounds();
+  if (!game) return;
+  const half = Math.floor(game.width / 2);
+  win.setBounds(fitBounds({ ...game, x: game.x + half, width: game.width - half }));
 }
 
 // ---------- helpers ----------
@@ -125,15 +166,19 @@ function isHttpUrl(value) {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
 }
 function clampBounds(b, w) {
-  const width = Math.min(Math.max(480, b.width), Math.max(480, w.width));
-  const height = Math.min(Math.max(400, b.height), Math.max(400, w.height));
+  const width = Math.min(Math.max(MIN_WIDTH, b.width), Math.max(MIN_WIDTH, w.width));
+  const height = Math.min(Math.max(MIN_HEIGHT, b.height), Math.max(MIN_HEIGHT, w.height));
   return { x: Math.max(w.x, Math.min(b.x, w.x + w.width - width)),
     y: Math.max(w.y, Math.min(b.y, w.y + w.height - height)), width, height };
 }
+function rightPreset(wa, fraction) {
+  const width = Math.max(MIN_WIDTH, Math.ceil(wa.width * fraction));
+  return clampBounds({ x: wa.x + wa.width - width, y: wa.y, width, height: wa.height }, wa);
+}
 function defaultBounds() {
-  const wa = screen.getPrimaryDisplay().workArea;
-  const half = Math.floor(wa.width / 2);
-  return clampBounds({ x: wa.x + half, y: wa.y, width: wa.width - half, height: wa.height }, wa);
+  const game = gameBounds();
+  const display = game ? screen.getDisplayMatching(game) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  return rightPreset(display.workArea, 1 / 2);
 }
 function fitBounds(b) {
   if (!b || !['x', 'y', 'width', 'height'].every(k => Number.isSafeInteger(b[k]) && Math.abs(b[k]) <= 1000000) || b.width <= 0 || b.height <= 0) return defaultBounds();
@@ -149,6 +194,7 @@ function layout() {
   const { width, height } = win.getContentBounds();
   toolbar.setBounds({ x: 0, y: 0, width, height: TOOLBAR_H });
   content.setBounds({ x: 0, y: TOOLBAR_H, width, height: Math.max(0, height - TOOLBAR_H) });
+  grip.setBounds({ x: width - GRIP_SIZE, y: height - GRIP_SIZE, width: GRIP_SIZE, height: GRIP_SIZE });
 }
 function nav() { return content.webContents.navigationHistory; }
 function sendState() {
@@ -163,6 +209,7 @@ function sendState() {
 }
 function loadUrl(u) {
   if (!isHttpUrl(u) || !windowOpen()) return;
+  if (pendingStartUrl) { pendingStartUrl = u; return; }
   return content.webContents.loadURL(u).catch(e => { if (e.code !== 'ERR_ABORTED') console.warn('loadURL', u, e.message); });
 }
 function goBack() { if (nav().canGoBack()) nav().goBack(); }
@@ -206,6 +253,9 @@ function toggleOverlay() { if (isVisible()) hideOverlay(); else showOverlay(); }
 function setClickThrough(on, refocus = true) {
   if (!windowOpen() || (on && !tray && !recoveryHotkey)) return;
   clickThrough = !!on;
+  resizeDrag = null;
+  // Electron only applies this limit to offscreen WebContents.
+  content.webContents.setFrameRate(clickThrough ? 30 : 60);
   if (clickThrough) {
     win.setIgnoreMouseEvents(true, { forward: true });
     win.blur();
@@ -221,7 +271,20 @@ function scrollPage(dir) {
   content.webContents.executeJavaScript(
     `window.scrollBy({top:${dir}*Math.round(window.innerHeight*0.8),behavior:'smooth'})`).catch(() => {});
 }
-function resetPosition() { win.setBounds(defaultBounds()); cfg.bounds = win.getBounds(); save(); }
+function applyBounds(bounds) { win.setBounds(bounds); cfg.bounds = win.getBounds(); save(); }
+function resetPosition() { applyBounds(defaultBounds()); }
+function setSizePreset(fraction) {
+  applyBounds(rightPreset(screen.getDisplayMatching(win.getBounds()).workArea, fraction));
+}
+function moveResizeGrip() {
+  const { bounds, cursor, area } = resizeDrag;
+  const now = screen.getCursorScreenPoint();
+  const width = Math.max(MIN_WIDTH, Math.min(bounds.width + now.x - cursor.x, area.x + area.width - bounds.x));
+  const height = Math.max(MIN_HEIGHT, Math.min(bounds.height + now.y - cursor.y, area.y + area.height - bounds.y));
+  const next = clampBounds({ ...bounds, width, height }, area);
+  const current = win.getBounds();
+  if (Object.keys(next).some(key => next[key] !== current[key])) applyBounds(next);
+}
 
 // ---------- hotkeys ----------
 function registerHotkeys() {
@@ -255,6 +318,13 @@ function refreshTray() {
     { type: 'separator' },
     { label: 'Tier list', submenu: tl },
     { type: 'separator' },
+    { label: 'Dimensione', submenu: [['1/3', 1 / 3], ['1/2', 1 / 2], ['2/3', 2 / 3]]
+      .map(([label, fraction]) => ({ label, click: () => setSizePreset(fraction) })) },
+    { label: 'Disattiva audio', type: 'checkbox', checked: cfg.muteAudio, click: item => {
+      cfg.muteAudio = item.checked;
+      content.webContents.setAudioMuted(cfg.muteAudio);
+      save();
+    } },
     { label: 'Reset posizione', click: resetPosition },
     { label: 'Apri config', enabled: !SMOKE, click: () => { if (saveTimer) saveNow(); shell.openPath(cfgPath).catch(console.error); } },
     { type: 'separator' },
@@ -273,17 +343,20 @@ async function setupAdblock(ses) {
       blockedCount = 0;
       return;
     }
-    const result = await loadBlocker(path.join(app.getPath('userData'), 'adblock-full.bin'));
-    if (quitting) return;
-    blocker = result.engine;
-    blocker.on('request-blocked', request => {
-      if (request.tabId !== content?.webContents.id || !windowOpen()) return;
-      blockedCount++;
-      if (!stateTimer) stateTimer = setTimeout(() => { stateTimer = null; sendState(); }, 100);
-    });
-    blocker.enableBlockingInSession(ses);
+    if (!blocker || Date.now() - blockerLoadedAt >= MAX_AGE) {
+      const result = await loadBlocker(path.join(app.getPath('userData'), 'adblock-full.bin'));
+      if (quitting) return;
+      blocker = result.engine;
+      blockerLoadedAt = Date.now();
+      adblockSource = result.source;
+      blocker.on('request-blocked', request => {
+        if (!windowOpen() || request.tabId !== content.webContents.id) return;
+        blockedCount++;
+        if (!stateTimer) stateTimer = setTimeout(() => { stateTimer = null; sendState(); }, 100);
+      });
+    }
+    if (!blocker.isBlockingEnabled(ses)) blocker.enableBlockingInSession(ses);
     adblockStatus = 'on';
-    adblockSource = result.source;
   } catch (e) { adblockStatus = 'failed'; console.warn('AdBlock non disponibile:', e.message); }
   finally { if (!quitting) { refreshTray(); sendState(); } }
 }
@@ -295,9 +368,9 @@ async function toggleAdblock() {
   await setupAdblock(wc.session);
   if (windowOpen() && isHttpUrl(wc.getURL())) wc.reloadIgnoringCache();
 }
-function suppressModal(wc) {
+function applyMaxrollCosmetics(wc) {
   if (adblockStatus !== 'on' || !/^https:\/\/maxroll\.gg(?:\/|$)/.test(wc.getURL())) return;
-  runIsolated(wc, `(${dismissMaxrollModal})()`).catch(() => {});
+  runIsolated(wc, `(${dismissMaxrollModal})(${findAdLabels}, ${JSON.stringify(PREMIUM_SELECTOR)})`).catch(() => {});
 }
 function runIsolated(wc, code) { return wc.executeJavaScriptInIsolatedWorld(ISOLATED_WORLD, [{ code }]); }
 
@@ -305,7 +378,7 @@ function runIsolated(wc, code) { return wc.executeJavaScriptInIsolatedWorld(ISOL
 function createWindow() {
   const b = fitBounds(cfg.bounds);
   win = new BaseWindow({
-    ...b, minWidth: 480, minHeight: 400, frame: false, resizable: true, thickFrame: true,
+    ...b, minWidth: MIN_WIDTH, minHeight: MIN_HEIGHT, frame: false, resizable: true, thickFrame: true,
     alwaysOnTop: true, skipTaskbar: true, show: false, backgroundColor: '#0f0f10',
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -316,8 +389,12 @@ function createWindow() {
   ses.setUserAgent(ua);
   content = new WebContentsView({ webPreferences: { session: ses, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: true } });
   content.webContents.setUserAgent(ua);
+  content.webContents.setAudioMuted(cfg.muteAudio);
+  grip = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-grip.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  grip.setBackgroundColor('#00000000');
   win.contentView.addChildView(content);
   win.contentView.addChildView(toolbar);
+  win.contentView.addChildView(grip);
   layout();
   win.on('resize', layout);
   const saveBounds = () => { if (!windowOpen() || win.isMinimized() || win.isMaximized()) return; cfg.bounds = win.getBounds(); save(); };
@@ -327,6 +404,7 @@ function createWindow() {
   win.on('closed', () => {
     if (!toolbar.webContents.isDestroyed()) toolbar.webContents.close();
     if (!content.webContents.isDestroyed()) content.webContents.close();
+    if (!grip.webContents.isDestroyed()) grip.webContents.close();
     win = null;
     if (!quitting) app.quit();
   });
@@ -336,12 +414,17 @@ function createWindow() {
 
   const wc = content.webContents;
   const twc = toolbar.webContents;
-  twc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  for (const event of ['will-frame-navigate', 'will-redirect']) twc.on(event, e => e.preventDefault());
+  for (const local of [twc, grip.webContents]) {
+    local.setWindowOpenHandler(() => ({ action: 'deny' }));
+    for (const event of ['will-frame-navigate', 'will-redirect']) local.on(event, e => e.preventDefault());
+  }
   wc.setWindowOpenHandler(({ url }) => { if (isHttpUrl(url)) loadUrl(url); return { action: 'deny' }; });
   for (const event of ['will-navigate', 'will-redirect']) wc.on(event, e => { if (e.isMainFrame && !isHttpUrl(e.url)) e.preventDefault(); });
-  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-  ses.setPermissionCheckHandler(() => false);
+  for (const restricted of [ses, session.defaultSession]) {
+    restricted.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    restricted.setPermissionCheckHandler(() => false);
+  }
+  ses.on('will-download', e => e.preventDefault());
   let documentId = 0, hookedDocument = 0;
   wc.on('did-start-navigation', e => {
     if (e.isMainFrame && !e.isSameDocument) { blockedCount = 0; sendState(); }
@@ -349,16 +432,16 @@ function createWindow() {
   const rememberPage = (url) => { if (isHttpUrl(url)) { cfg.lastUrl = url; save(); } sendState(); };
   wc.on('did-navigate', (_e, url) => rememberPage(url));
   wc.on('did-navigate-in-page', (_e, url, main) => {
-    if (main) { blockedCount = 0; rememberPage(url); if (!wc.isLoading()) suppressModal(wc); }
+    if (main) { rememberPage(url); if (!wc.isLoading()) applyMaxrollCosmetics(wc); }
   });
   for (const ev of ['page-title-updated', 'did-start-loading', 'did-stop-loading']) wc.on(ev, sendState);
   function hookDocument() {
     if (!documentId || wc.isLoading() || hookedDocument === documentId) return;
     hookedDocument = documentId;
-    suppressModal(wc);
     runIsolated(wc, `(${installWheelZoom})(${JSON.stringify(WHEEL_SIGNAL)})`).catch(() => {});
   }
   wc.on('dom-ready', () => {
+    applyMaxrollCosmetics(wc);
     wc.setZoomFactor(cfg.zoomFactor);
     documentId++;
     hookDocument();
@@ -392,15 +475,27 @@ function createWindow() {
 
   twc.on('did-finish-load', () => { twc.send('init', { tierlists: TIERLISTS }); sendState(); });
   twc.loadFile(TOOLBAR_FILE).catch(e => console.error('Caricamento toolbar:', e.message));
-  const start = (cfg.restoreLastUrl && isHttpUrl(cfg.lastUrl)) ? cfg.lastUrl : HOME_URL;
-  if (!SMOKE) loadUrl(start);
+  grip.webContents.loadFile(GRIP_FILE).catch(e => console.error('Caricamento grip:', e.message));
   if (DEVTOOLS) wc.openDevTools({ mode: 'detach' });
   applyOpacity();
 }
 
+function isViewSender(e, view, url) {
+  return windowOpen() && e.sender === view.webContents && e.senderFrame === e.sender.mainFrame && e.senderFrame?.url === url;
+}
 function setupIpc() {
+  for (const channel of ['resize-start', 'resize-move', 'resize-end']) {
+    ipcMain.on(channel, e => {
+      if (!isViewSender(e, grip, GRIP_URL) || clickThrough) return;
+      if (channel === 'resize-start' && isVisible() && !win.isMaximized()) {
+        const bounds = win.getBounds();
+        resizeDrag = { bounds, cursor: screen.getCursorScreenPoint(), area: screen.getDisplayMatching(bounds).workArea };
+      } else if (channel === 'resize-move' && resizeDrag) moveResizeGrip();
+      else if (channel === 'resize-end') resizeDrag = null;
+    });
+  }
   ipcMain.on('nav', (e, a, arg) => {
-    if (!windowOpen() || e.sender !== toolbar.webContents || e.senderFrame !== e.sender.mainFrame || e.senderFrame?.url !== TOOLBAR_URL || typeof a !== 'string') return;
+    if (!isViewSender(e, toolbar, TOOLBAR_URL) || typeof a !== 'string') return;
     switch (a) {
       case 'back': goBack(); break; case 'forward': goForward(); break; case 'home': goHome(); break;
       case 'reload': content.webContents.reload(); break;
@@ -431,22 +526,28 @@ else {
     loadConfig();
     initWin32();
     setupIpc();
-    const ses = session.fromPartition(PARTITION);
-    await setupAdblock(ses);
-    if (quitting) return;
+    if (!SMOKE) pendingStartUrl = cfg.restoreLastUrl && isHttpUrl(cfg.lastUrl) ? cfg.lastUrl : HOME_URL;
     createWindow();
     const hk = registerHotkeys();
     recoveryHotkey = hk.toggle.registered || hk.clickThrough.registered;
     try { tray = new Tray(makeIcon().resize({ width: 16, height: 16 })); tray.on('double-click', toggleOverlay); refreshTray(); } catch (e) { console.warn('tray', e.message); }
+    const adblockReady = setupAdblock(content.webContents.session);
+    showOverlay();
+    await adblockReady;
+    if (!windowOpen()) return;
     if (SMOKE) await runSmoke(hk);
-    else showOverlay();
+    else {
+      const start = pendingStartUrl;
+      pendingStartUrl = null;
+      loadUrl(start);
+    }
   }).catch(e => {
     if (SMOKE) console.log(JSON.stringify({ ok: false, error: String(e) }));
     else console.error(e);
     app.exit(1);
   });
   app.on('before-quit', () => { quitting = true; if (saveTimer) saveNow(); });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); clearTimeout(stateTimer); });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); clearTimeout(stateTimer); clearTimeout(focusRetry); });
   app.on('window-all-closed', () => { if (!quitting) app.quit(); });
 }
 
@@ -515,9 +616,15 @@ async function runSmoke(hotkeys) {
     await clickAndLoad('#adblock');
     const disabled = !cfg.adblock && adblockStatus === 'disabled' && blockedCount === 0;
     await clickAndLoad('#adblock');
-    await delay(1000);
-    out.adblockToggle = disabled && cfg.adblock && adblockStatus === 'on' && blockedCount > 0;
-    out.ok = out.linkCount > 0 && out.url2 === TIERLISTS[0].url && out.blockedCount > 0 && !modal.visible && modal.dismissed > 0 && out.ctrlWheelZoom && out.toolbarFitsMinimum && out.contentIsolated && out.scrollUnlocked && out.clickThroughRecovered && out.adblockToggle;
+    await delay(4000);
+    out.blockedCountAfterToggle = blockedCount;
+    Object.assign(out, await runIsolated(wc, `(() => {
+      const visible = el => el.checkVisibility({checkVisibilityCSS:true, checkOpacity:true});
+      const matches = (${findAdLabels})();
+      return { premiumStripVisible: [...document.querySelectorAll(${JSON.stringify(PREMIUM_SELECTOR)})].some(visible), adSlotVisible: matches.some(visible), adSlotFound: matches.length > 0 };
+    })()`));
+    out.adblockToggle = disabled && cfg.adblock && adblockStatus === 'on' && out.blockedCountAfterToggle >= 3;
+    out.ok = out.linkCount > 0 && out.url2 === TIERLISTS[0].url && out.blockedCount > 0 && !modal.visible && modal.dismissed > 0 && out.ctrlWheelZoom && out.toolbarFitsMinimum && out.contentIsolated && out.scrollUnlocked && out.clickThroughRecovered && out.adblockToggle && !out.premiumStripVisible && !out.adSlotVisible && out.registeredAll && out.koffi;
   } catch (e) { out.error = String(e.message || e); }
   const dir = path.join(app.isPackaged ? path.dirname(process.execPath) : path.join(__dirname, '..'), 'smoke');
   try {
