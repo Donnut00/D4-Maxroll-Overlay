@@ -254,8 +254,6 @@ function setClickThrough(on, refocus = true) {
   if (!windowOpen() || (on && !tray && !recoveryHotkey)) return;
   clickThrough = !!on;
   resizeDrag = null;
-  // Electron only applies this limit to offscreen WebContents.
-  content.webContents.setFrameRate(clickThrough ? 30 : 60);
   if (clickThrough) {
     win.setIgnoreMouseEvents(true, { forward: true });
     win.blur();
