@@ -4,7 +4,8 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('node:url');
 const { randomUUID } = require('node:crypto');
-const { MAX_AGE, PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal } = require('./adblock');
+const { PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal } = require('./adblock');
+const { canReuseEngine } = require('./domain/adblock-cache-policy');
 const { isHttpUrl } = require('./domain/web-url');
 const { HOME_URL, bounded, parseConfigText, normalizeConfig, chooseStartUrl } = require('./domain/overlay-config');
 const { MIN_WIDTH, MIN_HEIGHT, rightPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
@@ -301,7 +302,7 @@ async function setupAdblock(ses) {
       blockedCount = 0;
       return;
     }
-    if (!blocker || Date.now() - blockerLoadedAt >= MAX_AGE) {
+    if (!canReuseEngine(!!blocker, blockerLoadedAt, Date.now())) {
       const result = await loadBlocker(path.join(app.getPath('userData'), 'adblock-full.bin'));
       if (quitting) return;
       blocker = result.engine;

@@ -2,8 +2,7 @@
 const fs = require('node:fs/promises');
 const { ElectronBlocker } = require('@ghostery/adblocker-electron');
 
-const MAX_AGE = 24 * 60 * 60 * 1000;
-const RETRY_DELAY = 60 * 60 * 1000;
+const { decideCacheLoad, decideDownloadResult, fallbackMtime } = require('./domain/adblock-cache-policy');
 const PREMIUM_SELECTOR = 'section[aria-label="Maxroll Premium"], section[class*="_PremiumStrip_"]';
 
 async function loadBlocker(cachePath) {
@@ -14,7 +13,7 @@ async function loadBlocker(cachePath) {
   } catch (e) {
     if (e.code !== 'ENOENT') console.warn('Cache AdBlock non leggibile:', e.message);
   }
-  if (cached && Date.now() - stat.mtimeMs < MAX_AGE) return { engine: cached, source: 'cache' };
+  if (decideCacheLoad(cached ? stat.mtimeMs : undefined, Date.now()) === 'cache') return { engine: cached, source: 'cache' };
 
   let engine;
   try {
@@ -24,10 +23,10 @@ async function loadBlocker(cachePath) {
       return response;
     });
   } catch (e) {
-    if (!cached) throw e;
+    if (decideDownloadResult(false, !!cached) === 'error') throw e;
     console.warn('Aggiornamento AdBlock non riuscito; uso la cache:', e.message);
     // The existing file expires again in one hour, without rewriting the engine.
-    try { await fs.utimes(cachePath, stat.atime, new Date(Date.now() - MAX_AGE + RETRY_DELAY)); }
+    try { await fs.utimes(cachePath, stat.atime, new Date(fallbackMtime(Date.now()))); }
     catch (err) { console.warn('Scadenza cache AdBlock non aggiornata:', err.message); }
     return { engine: cached, source: 'cache-offline' };
   }
@@ -128,4 +127,4 @@ function dismissMaxrollModal(findAdLabels, premiumSelector) {
   scan();
 }
 
-module.exports = { MAX_AGE, PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal };
+module.exports = { PREMIUM_SELECTOR, loadBlocker, findAdLabels, dismissMaxrollModal };
