@@ -6,10 +6,28 @@ const T = require('../src/domain/tab-set');
 
 const A = 'https://example.org/a', B = 'http://example.org/b', C = 'https://example.org/c';
 const PBT = { seed: 44564, numRuns: 300 };
+const rawName = fc.oneof(fc.anything(), fc.string({ unit: 'binary', maxLength: 100 }));
+
+test('normalizeName removes controls, trims and limits Unicode code points', () => {
+  assert.equal(T.normalizeName(' \u0000\n x\u0085y \t'), 'xy');
+  assert.equal(T.normalizeName(` ${'😀'.repeat(39)} z `), '😀'.repeat(39));
+  assert.equal(T.normalizeName('😀'.repeat(41)), '😀'.repeat(40));
+  assert.equal(T.normalizeName(null), '');
+});
+
+test('property: normalized names remain canonical', () => {
+  fc.assert(fc.property(rawName, raw => {
+    const name = T.normalizeName(raw);
+    assert.equal(T.normalizeName(name), name);
+    assert.equal(name.trim(), name);
+    assert.ok([...name].length <= 40);
+    assert.doesNotMatch(name, /\p{Cc}/u);
+  }), PBT);
+});
 
 test('create returns an immutable single active tab; meaningless actions retain identity', () => {
   const s = T.create(A);
-  assert.deepEqual(s, { tabs: [{ id: 1, url: A, title: '' }], activeId: 1, nextId: 2 });
+  assert.deepEqual(s, { tabs: [{ id: 1, url: A, title: '', name: '' }], activeId: 1, nextId: 2 });
   assert.equal(T.activeTab(s), s.tabs[0]);
   assert.ok([s, s.tabs, s.tabs[0]].every(Object.isFrozen));
   for (const result of [T.next(s), T.prev(s), T.close(s, 1), T.close(s, 99), T.activate(s, 1),
@@ -25,7 +43,7 @@ test('open appends, duplicate inserts on the right, and ids are never recycled',
   const source = T.activate(T.updateTitle(original, 2, '  A title  '), 2);
   const dup = T.duplicate(source);
   assert.deepEqual(dup.tabs.map(t => t.id), [1, 2, 4, 3]);
-  assert.deepEqual(T.activeTab(dup), { id: 4, url: B, title: 'A title' });
+  assert.deepEqual(T.activeTab(dup), { id: 4, url: B, title: 'A title', name: '' });
   assert.equal(T.activeTab(T.open(T.close(dup, 4), A)).id, 5);
   assert.equal(original.tabs[1].title, '');
   assert.equal(T.open(source, A, 3), source);
@@ -62,16 +80,104 @@ test('updates replace only the requested tab and normalize titles', () => {
 test('config filters before indexing, retains duplicates, caps length and uses a fallback', () => {
   const raw = { tabs: ['ftp://example.org', B, 0, B, C, A, B, C, A], activeTab: 2 };
   const s = T.fromConfig(raw, A);
-  assert.deepEqual(T.toConfig(s), { tabs: [B, B, C, A, B, C], activeTab: 2 });
+  assert.deepEqual(T.toConfig(s), { tabs: [B, B, C, A, B, C], tabNames: [], activeTab: 2 });
   assert.deepEqual(s.tabs.map(t => t.id), [1, 2, 3, 4, 5, 6]);
   assert.equal(s.nextId, 7);
-  assert.deepEqual(T.toConfig(T.fromConfig(raw, A, 2)), { tabs: [B, B], activeTab: 0 });
+  assert.deepEqual(T.toConfig(T.fromConfig(raw, A, 2)), { tabs: [B, B], tabNames: [], activeTab: 0 });
   for (const activeTab of [-1, 6, 0.5, NaN, '2']) {
     assert.equal(T.fromConfig({ ...raw, activeTab }, A).activeId, 1);
   }
   for (const input of [null, 0, [], { tabs: 'wrong' }, { tabs: [null, 'about:blank'] }]) {
     assert.deepEqual(T.fromConfig(input, A), T.create(A));
   }
+});
+
+test('rename changes only the requested name and empty input resets it', () => {
+  const s = T.open(T.create(A), B);
+  const named = T.rename(s, 1, '  My\u0000 Build  ');
+  assert.deepEqual(named.tabs[0], { ...s.tabs[0], name: 'My Build' });
+  assert.equal(named.tabs[1], s.tabs[1]);
+  assert.equal(named.activeId, s.activeId);
+  assert.equal(named.nextId, s.nextId);
+  assert.equal(T.rename(named, 1, ' My Build '), named);
+  assert.equal(T.rename(named, 99, 'Other'), named);
+  assert.deepEqual(T.rename(named, 1, '  '), s);
+  assert.equal(T.activeTab(T.duplicate(T.activate(named, 1))).name, '');
+});
+
+test('displayTitle prefers the custom name over subsequent page titles', () => {
+  const s = T.updateTitle(T.create(A), 1, 'Page');
+  const named = T.updateTitle(T.rename(s, 1, 'Build'), 1, 'New page');
+  assert.equal(T.displayTitle(T.activeTab(s)), 'Page');
+  assert.equal(T.displayTitle(T.activeTab(named)), 'Build');
+  assert.equal(T.displayTitle(T.activeTab(T.rename(named, 1, ''))), 'New page');
+  assert.equal(T.displayTitle(T.activeTab(T.create(A))), '');
+});
+
+test('property: repeating a rename retains state identity', () => {
+  fc.assert(fc.property(rawName, raw => {
+    const s = T.rename(T.create(A), 1, raw);
+    assert.equal(T.rename(s, 1, raw), s);
+  }), PBT);
+});
+
+test('move uses final indices, clamps finite fractions and ignores invalid destinations', () => {
+  const s = T.open(T.open(T.create(A), B), C);
+  assert.deepEqual(T.move(s, 1, 2).tabs.map(t => t.id), [2, 3, 1]);
+  const moved = T.move(s, 3, -5);
+  assert.deepEqual(moved.tabs.map(t => t.id), [3, 1, 2]);
+  assert.equal(moved.activeId, 3);
+  assert.equal(T.toConfig(moved).activeTab, 0);
+  assert.deepEqual(T.move(s, 1, 99), T.move(s, 1, 2.7));
+  for (const index of [0, NaN, Infinity, -Infinity]) assert.equal(T.move(s, 1, index), s);
+  assert.equal(T.move(s, 99, 2), s);
+});
+
+test('property: moving permutes the same tabs and is reversible', () => {
+  const positions = fc.integer({ min: 2, max: 6 }).chain(n =>
+    fc.tuple(fc.constant(n), fc.integer({ min: 0, max: n - 1 }), fc.integer({ min: 1, max: n - 1 })));
+  fc.assert(fc.property(positions, ([n, from, offset]) => {
+    let s = T.create(A);
+    for (let i = 1; i < n; i++) s = T.open(s, B);
+    const id = s.tabs[from].id, to = (from + offset) % n;
+    const moved = T.move(s, id, to);
+    assert.equal(moved.tabs[to], s.tabs[from]);
+    assert.equal(moved.tabs.length, s.tabs.length);
+    assert.deepEqual(new Set(moved.tabs.map(t => t.id)), new Set(s.tabs.map(t => t.id)));
+    assert.ok(moved.tabs.every(t => s.tabs.includes(t)));
+    assert.equal(moved.activeId, s.activeId);
+    assert.equal(moved.nextId, s.nextId);
+    assert.deepEqual(T.move(moved, id, from), s);
+    checkInvariants(moved);
+  }), PBT);
+});
+
+test('config restores names by the original URL slot, accepting legacy and object entries', () => {
+  const s = T.fromConfig({ tabs: [null, A, { name: 'discard' }, { url: B, name: ' Local ' }, C, A],
+    tabNames: ['discard', ' First ', 'discard', 'Ignored', null], activeTab: 1 }, A);
+  assert.deepEqual(T.toConfig(s), { tabs: [A, B, C, A], tabNames: ['First', 'Local', '', ''], activeTab: 1 });
+  assert.deepEqual(T.toConfig(T.fromConfig({ tabs: [A, B], activeTab: 1 }, C)),
+    { tabs: [A, B], tabNames: [], activeTab: 1 });
+  assert.deepEqual(T.toConfig(T.fromConfig({ tabs: [{ url: A }, { url: B, name: '' }], tabNames: ['Sidecar', 'Ignored', 'Extra'] }, C)),
+    { tabs: [A, B], tabNames: ['Sidecar', ''], activeTab: 0 });
+  assert.deepEqual(T.toConfig(T.fromConfig({ tabs: [A], tabNames: 'wrong' }, C)),
+    { tabs: [A], tabNames: [], activeTab: 0 });
+  assert.deepEqual(T.toConfig(T.rename(T.rename(T.create(A), 1, 'Name'), 1, '')), { tabs: [A], tabNames: [], activeTab: 0 });
+});
+
+test('property: named and reordered tabs round-trip as config', () => {
+  fc.assert(fc.property(fc.array(fc.tuple(fc.constantFrom(A, B, C), rawName), { minLength: 2, maxLength: 6 }), fc.nat(5), (entries, slot) => {
+    let s = T.rename(T.create(entries[0][0]), 1, entries[0][1]);
+    for (const [url, raw] of entries.slice(1)) {
+      s = T.open(s, url);
+      s = T.rename(s, s.activeId, raw);
+    }
+    const moved = T.move(s, s.activeId, slot % entries.length);
+    const back = T.fromConfig(T.toConfig(moved), A);
+    assert.deepEqual(back.tabs.map(({ url, name }) => [url, name]), moved.tabs.map(({ url, name }) => [url, name]));
+    assert.equal(T.activeTab(back).url, T.activeTab(moved).url);
+    assert.equal(T.toConfig(back).activeTab, slot % entries.length);
+  }), PBT);
 });
 
 /** @param {ReturnType<typeof T.create>} s */
@@ -117,7 +223,7 @@ test('properties: random edits agree with a URL-list model and retain invariants
       if (JSON.stringify(s) === snapshot) assert.equal(s, before);
       assert.ok(s.nextId >= before.nextId);
       for (const t of s.tabs) if (!before.tabs.some(b => b.id === t.id)) assert.ok(t.id >= before.nextId);
-      assert.deepEqual(T.toConfig(s), { tabs: urls, activeTab: index });
+      assert.deepEqual(T.toConfig(s), { tabs: urls, tabNames: [], activeTab: index });
       assert.deepEqual(T.toConfig(T.fromConfig(T.toConfig(s), A)), T.toConfig(s));
       assert.equal(s.tabs.reduce(p => T.next(p), s).activeId, s.activeId);
       assert.equal(T.prev(T.next(s)).activeId, s.activeId);

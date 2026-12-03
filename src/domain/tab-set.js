@@ -3,7 +3,8 @@ const { isHttpUrl } = require('./web-url');
 
 const MAX_TABS = 6;
 const MAX_TITLE = 200;
-/** @typedef {Readonly<{ id: number, url: string, title: string }>} Tab */
+const MAX_NAME = 40;
+/** @typedef {Readonly<{ id: number, url: string, title: string, name: string }>} Tab */
 /** @typedef {Readonly<{ tabs: readonly Tab[], activeId: number, nextId: number }>} TabSet */
 
 /** @param {readonly Tab[]} tabs @param {number} activeId @param {number} nextId @returns {TabSet} */
@@ -11,8 +12,8 @@ function state(tabs, activeId, nextId) {
   return Object.freeze({ tabs: Object.freeze(tabs), activeId, nextId });
 }
 
-/** @param {number} id @param {string} url @param {string} [title] @returns {Tab} */
-function tab(id, url, title = '') { return Object.freeze({ id, url, title }); }
+/** @param {number} id @param {string} url @param {string} [title] @param {string} [name] @returns {Tab} */
+function tab(id, url, title = '', name = '') { return Object.freeze({ id, url, title, name }); }
 
 /** @param {string} url A validated HTTP(S) URL. */
 function create(url) { return state([tab(1, url)], 1, 2); }
@@ -66,7 +67,7 @@ function next(set) { return step(set, 1); }
 /** @param {TabSet} set */
 function prev(set) { return step(set, -1); }
 
-/** @param {TabSet} set @param {number} id @param {'url' | 'title'} key @param {string} value */
+/** @param {TabSet} set @param {number} id @param {'url' | 'title' | 'name'} key @param {string} value */
 function update(set, id, key, value) {
   const index = indexOf(set, id);
   if (index < 0 || set.tabs[index][key] === value) return set;
@@ -83,16 +84,49 @@ function updateTitle(set, id, title) {
 
 /** @param {unknown} raw @param {string} fallbackUrl */
 function fromConfig(raw, fallbackUrl, max = MAX_TABS) {
-  const cfg = /** @type {{ tabs?: unknown, activeTab?: unknown } | null} */ (raw);
+  const cfg = /** @type {{ tabs?: unknown, tabNames?: unknown, activeTab?: unknown } | null} */ (raw);
   if (!Array.isArray(cfg?.tabs)) return create(fallbackUrl);
-  const tabs = cfg.tabs.filter(isHttpUrl).slice(0, Math.max(0, Math.min(max, MAX_TABS))).map((url, i) => tab(i + 1, url));
+  const names = Array.isArray(cfg.tabNames) ? cfg.tabNames : [];
+  const tabs = cfg.tabs.map((entry, i) => ({
+    url: typeof entry === 'string' ? entry : entry?.url,
+    name: entry?.name ?? names[i],
+  })).filter(({ url }) => isHttpUrl(url)).slice(0, Math.max(0, Math.min(max, MAX_TABS)))
+    .map(({ url, name }, i) => tab(i + 1, url, '', normalizeName(name)));
   if (!tabs.length) return create(fallbackUrl);
   const index = cfg.activeTab;
   const selected = typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < tabs.length ? index : 0;
   return state(tabs, tabs[selected].id, tabs.length + 1);
 }
 
-/** @param {TabSet} set @returns {{ tabs: string[], activeTab: number }} */
-function toConfig(set) { return { tabs: set.tabs.map(t => t.url), activeTab: indexOf(set) }; }
+/** @param {TabSet} set @returns {{ tabs: string[], tabNames: string[], activeTab: number }} */
+function toConfig(set) {
+  const names = set.tabs.map(t => t.name);
+  return { tabs: set.tabs.map(t => t.url), tabNames: names.some(Boolean) ? names : [], activeTab: indexOf(set) };
+}
 
-module.exports = { MAX_TABS, create, open, duplicate, close, activate, next, prev, updateUrl, updateTitle, activeTab, fromConfig, toConfig };
+/** @param {unknown} value */
+function normalizeName(value) {
+  return typeof value === 'string'
+    ? [...value.replace(/\p{Cc}/gu, '').trim()].slice(0, MAX_NAME).join('').trim()
+    : '';
+}
+
+/** @param {TabSet} set @param {number} id @param {unknown} name */
+function rename(set, id, name) { return update(set, id, 'name', normalizeName(name)); }
+
+/** @param {Tab} t */
+function displayTitle(t) { return t.name || t.title; }
+
+/** Moves to the final index after removal. @param {TabSet} set @param {number} id @param {number} toIndex */
+function move(set, id, toIndex) {
+  const from = indexOf(set, id);
+  if (from < 0 || !Number.isFinite(toIndex)) return set;
+  const to = Math.max(0, Math.min(set.tabs.length - 1, Math.trunc(toIndex)));
+  if (to === from) return set;
+  const tabs = set.tabs.slice();
+  const [moved] = tabs.splice(from, 1);
+  tabs.splice(to, 0, moved);
+  return state(tabs, set.activeId, set.nextId);
+}
+
+module.exports = { MAX_TABS, MAX_NAME, create, open, duplicate, close, activate, next, prev, updateUrl, updateTitle, activeTab, fromConfig, toConfig, normalizeName, rename, displayTitle, move };
