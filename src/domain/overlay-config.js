@@ -18,6 +18,8 @@ const DEFAULTS = {
     back: 'CommandOrControl+Shift+B', forward: 'CommandOrControl+Shift+F', home: 'CommandOrControl+Shift+H',
     scrollUp: 'CommandOrControl+Shift+PageUp', scrollDown: 'CommandOrControl+Shift+PageDown',
     opacityUp: 'CommandOrControl+Shift+Up', opacityDown: 'CommandOrControl+Shift+Down',
+    tabNext: 'CommandOrControl+Shift+.', tabPrev: 'CommandOrControl+Shift+,',
+    tabNew: 'CommandOrControl+Shift+T', tabDuplicate: 'CommandOrControl+Shift+D',
   },
 };
 

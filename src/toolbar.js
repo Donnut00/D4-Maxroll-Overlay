@@ -3,13 +3,13 @@ const $ = (id) => document.getElementById(id);
 const nav = (a, b) => window.overlay.nav(a, b);
 const setIcon = (svgId, name) => $(svgId).querySelector('use').setAttribute('href', '#i-' + name);
 
-let tiers = [], homeUrl = '', state = {}, mode = null;
+let tiers = [], homeUrl = '', state = {}, mode = null, tabsMax;
 const SHORT = { endgame: 'End', bossing: 'Boss', leveling: 'Lvl', push: 'Push', speedfarm: 'Farm' };
 
 // ---------- azioni semplici ----------
 for (const [id, act] of [['back', 'back'], ['forward', 'forward'], ['home', 'home'],
   ['zout', 'zoom-out'], ['zin', 'zoom-in'], ['zval', 'zoom-reset'], ['ct', 'click-through'], ['hide', 'hide'],
-  ['adblock', 'adblock'], ['adsw', 'adblock']])
+  ['adblock', 'adblock'], ['adsw', 'adblock'], ['tab-new', 'tab-new'], ['tab-dup', 'tab-duplicate']])
   $(id).addEventListener('click', () => nav(act));
 $('reload').addEventListener('click', () => nav(state.loading ? 'stop' : 'reload'));
 
@@ -89,8 +89,15 @@ $('opacity').addEventListener('input', (e) => {
 });
 
 // ---------- tier list ----------
-window.overlay.onInit(({ tierlists, homeUrl: hub }) => {
-  tiers = tierlists; homeUrl = hub || '';
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.setAttribute('class', 'ic'); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#i-' + name); svg.appendChild(use);
+  return svg;
+}
+window.overlay.onInit(({ tierlists, homeUrl: hub, tabsMax: max }) => {
+  tiers = tierlists; homeUrl = hub || ''; tabsMax = max;
   const q = $('quick'); q.querySelectorAll('.tab:not(#home)').forEach(n => n.remove());
   const menu = $('menu'); menu.textContent = '';
   const addItem = (label, title, url, iconName) => {
@@ -114,10 +121,45 @@ window.overlay.onInit(({ tierlists, homeUrl: hub }) => {
     q.appendChild(b);
     addItem(t.label, '', t.url);
   }
+  for (const [action, label, name] of [['tab-new', 'Nuova scheda', 'plus'], ['tab-duplicate', 'Duplica scheda', 'copy-simple']]) {
+    const b = document.createElement('button');
+    b.id = `menu-${action}`;
+    b.className = 'btn item'; b.setAttribute('role', 'menuitem');
+    b.append(icon(name), label);
+    b.addEventListener('click', () => { nav(action); closeMode(false); });
+    menu.appendChild(b);
+  }
   render();
 });
 
 // ---------- stato ----------
+function renderTabs({ tabs, activeId }) {
+  const strip = $('tabstrip');
+  strip.hidden = tabs.length < 2;
+  document.body.classList.toggle('has-tabs', !strip.hidden);
+  for (const id of ['tab-new', 'tab-dup', 'menu-tab-new', 'menu-tab-duplicate']) $(id).disabled = tabs.length >= tabsMax;
+  const children = [...strip.children];
+  if (children.length !== tabs.length || tabs.some((tab, i) => String(tab.id) !== children[i].dataset.id)) {
+    strip.replaceChildren(...tabs.map(({ id }) => {
+      const tab = document.createElement('div');
+      tab.className = 'stab'; tab.dataset.id = id;
+      tab.setAttribute('role', 'tab');
+      const main = document.createElement('button'), close = document.createElement('button');
+      main.className = 'btn stab-main'; close.className = 'btn stab-x';
+      main.addEventListener('click', () => nav('tab-activate', id));
+      close.addEventListener('click', () => nav('tab-close', id));
+      close.setAttribute('aria-label', 'Chiudi scheda'); close.title = 'Chiudi scheda';
+      close.appendChild(icon('x'));
+      tab.append(main, close);
+      return tab;
+    }));
+  }
+  tabs.forEach(({ id, title }, i) => {
+    const tab = strip.children[i], main = tab.firstElementChild;
+    tab.setAttribute('aria-selected', String(id === activeId));
+    main.title = main.textContent = title;
+  });
+}
 function render() {
   const s = state;
   if (!s || s.url === undefined) return;
@@ -131,6 +173,7 @@ function render() {
 }
 window.overlay.onState((s) => {
   state = s;
+  renderTabs(s);
   $('back').disabled = !s.canGoBack;
   $('forward').disabled = !s.canGoForward;
   if (document.activeElement !== $('url')) $('url').value = s.url || '';

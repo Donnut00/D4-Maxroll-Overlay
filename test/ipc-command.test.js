@@ -7,7 +7,20 @@ const { isHttpUrl } = require('../src/domain/web-url');
 
 const noPayloadActions = ['back', 'forward', 'home', 'reload', 'stop', 'zoom-in', 'zoom-out',
   'zoom-reset', 'click-through', 'adblock', 'hide', 'quit'];
-const navActions = new Set([...noPayloadActions, 'go', 'opacity']);
+const tabActions = ['tab-new', 'tab-duplicate', 'tab-close', 'tab-activate'];
+const navActions = new Set([...noPayloadActions, 'go', 'opacity', ...tabActions]);
+
+test('tab commands without payload ignore it; close and activate require positive safe integers', () => {
+  for (const action of tabActions.slice(0, 2)) {
+    for (const arg of [undefined, 'ignored', 0, {}]) assert.deepEqual(decodeNavCommand(action, arg), { type: action });
+  }
+  for (const action of tabActions.slice(2)) {
+    for (const id of [1, 3, Number.MAX_SAFE_INTEGER]) assert.deepEqual(decodeNavCommand(action, id), { type: action, id });
+    for (const id of [0, -1, 1.5, NaN, Infinity, '3', 3n, null, undefined, {}, Number.MAX_SAFE_INTEGER + 1, new Number(3)]) {
+      assert.equal(decodeNavCommand(action, id), null);
+    }
+  }
+});
 
 test('nav has an exact action whitelist; actions without parameters ignore the payload', () => {
   for (const action of noPayloadActions) {

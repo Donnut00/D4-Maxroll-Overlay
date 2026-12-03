@@ -33,6 +33,13 @@ Scarica ed esegui il Setup della nuova versione. Non serve disinstallare la prec
 | Ctrl+Shift+H | Home (tier list) |
 | Ctrl+Shift+PageUp / PageDown | Scorri pagina su/giù |
 | Ctrl+Shift+Su / Giù | Opacità ±0.1 |
+| Ctrl+Shift+. / , | Scheda successiva / precedente |
+| Ctrl+Shift+T | Nuova scheda (Home) |
+| Ctrl+Shift+D | Duplica la scheda attiva |
+
+Puoi tenere aperte fino a sei schede. Usa `+` per aprire Home o Duplica per aprire la stessa pagina accanto all'originale, cercando di conservarne lo scroll. Sotto 640 px trovi i due comandi nel menu Tier list; sono disponibili anche nel tray. Con `restoreLastUrl` attivo, `tabs` conserva gli URL e `activeTab` l'indice selezionato (da zero).
+
+Il contatore AdBlock riguarda solo la scheda attiva. Cambiare AdBlock ricarica solo quella scheda: le altre riflettono il cambiamento al prossimo caricamento.
 
 Altro: pulsanti laterali del mouse = indietro/avanti, Alt+←/→, Ctrl+rotella sul contenuto = zoom (salvato). Se la finestra è stretta, le cinque tier list sono nel menu **Tier**.
 

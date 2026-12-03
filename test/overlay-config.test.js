@@ -37,6 +37,22 @@ test('il risultato non condivide hotkey con DEFAULTS (fuori da smoke)', () => {
   assert.deepEqual(cfg.hotkey, HK);
 });
 
+test('config conserva URL e indice delle schede, anche nelle vecchie config con hotkey parziali', () => {
+  const tabs = [HOME_URL, 'https://example.org/a', 'https://example.org/a'];
+  const cfg = normalizeConfig({ tabs, activeTab: 2, hotkey: { toggle: 'Alt+X' } });
+  assert.deepEqual(cfg.tabs, tabs);
+  assert.equal(cfg.activeTab, 2);
+  const hotkey = /** @type {Record<string, unknown>} */ (cfg.hotkey);
+  for (const [name, accelerator] of Object.entries({
+    tabNext: 'CommandOrControl+Shift+.', tabPrev: 'CommandOrControl+Shift+,',
+    tabNew: 'CommandOrControl+Shift+T', tabDuplicate: 'CommandOrControl+Shift+D',
+  })) {
+    assert.equal(hotkey[name], accelerator);
+  }
+  assert.equal(hotkey.toggle, 'Alt+X');
+  assert.equal(new Set(Object.values(HK)).size, Object.keys(HK).length);
+});
+
 // ---------- hotkey ----------
 test('hotkey parziali: unite ai default', () => {
   const cfg = /** @type {{hotkey: Record<string, unknown>}} */ (load('{"hotkey":{"toggle":"Alt+X"}}'));

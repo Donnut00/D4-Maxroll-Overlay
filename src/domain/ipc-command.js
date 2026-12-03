@@ -3,7 +3,8 @@
 const { normalizeNavigationInput } = require('./web-url');
 
 /**
- * @typedef {{ type: 'back' | 'forward' | 'home' | 'reload' | 'stop' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'click-through' | 'adblock' | 'hide' | 'quit' }
+ * @typedef {{ type: 'back' | 'forward' | 'home' | 'reload' | 'stop' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'click-through' | 'adblock' | 'hide' | 'quit' | 'tab-new' | 'tab-duplicate' }
+ *   | { type: 'tab-close' | 'tab-activate', id: number }
  *   | { type: 'go', candidate: string }
  *   | { type: 'opacity', opacity: number }} NavCommand
  * @typedef {{ type: 'panel-close' } | { type: 'panel-open', height: number }} PanelCommand
@@ -22,8 +23,10 @@ function decodeNavCommand(action, arg) {
   switch (action) {
     case 'back': case 'forward': case 'home': case 'reload': case 'stop':
     case 'zoom-in': case 'zoom-out': case 'zoom-reset': case 'click-through':
-    case 'adblock': case 'hide': case 'quit':
+    case 'adblock': case 'hide': case 'quit': case 'tab-new': case 'tab-duplicate':
       return { type: action };
+    case 'tab-close': case 'tab-activate':
+      return typeof arg === 'number' && Number.isSafeInteger(arg) && arg > 0 ? { type: action, id: arg } : null;
     case 'go': {
       if (typeof arg !== 'string' || arg.length > 8192) return null;
       const candidate = normalizeNavigationInput(arg.toWellFormed());

@@ -38,7 +38,7 @@ Icons: Phosphor (regular weight, MIT) inline SVG copied from `@phosphor-icons/co
 Bar: 44 px high, 1 px bottom border `--border`, drag region everywhere except controls.
 
 ```
-[<-][->][reload] | [house] [Endgame][Bossing][Leveling][Push][Speedfarm]   <drag space>   [shield 12][sliders] | [-][x]
+[<-][->][reload] | [house] [Endgame][Bossing][Leveling][Push][Speedfarm]   <drag space>   [shield 12][sliders][plus][copy] | [-][x]
 ```
 
 - Left group: back, forward, reload (reload shows an X "stop" icon while loading).
@@ -59,6 +59,13 @@ Options panel (opens below the bar, right-aligned, 320 px wide, over the page; c
 Click-through state: bar at 55 % opacity, an accent pill in the bar center "Click-through attivo, Ctrl+Shift+N per uscire"; the rest of the bar is not interactive anyway.
 
 Resize grip: 20 px corner, three diagonal 1 px lines in `--text-muted`, accent on hover.
+
+## Schede
+
+- 36 px strip below the bar, visible with two or more tabs; max six. Tabs are 72–200 px wide and 32 px high, with an ellipsized title, tooltip and a 28 px close button (compact target for six tabs at 480 px).
+- Selected tab: `--accent-soft` and a 2 px accent underline. The strip dims in click-through mode; Options and the Tier list menu open below it.
+- Plus opens Home in a new tab; Copy duplicates the active page next to it and restores scroll on a best-effort basis. Below 640 px both actions move into the Tier list menu.
+- Restored tabs create their renderer on first activation. The session persists URLs and the selected index, not titles or scroll position.
 
 ## States
 
