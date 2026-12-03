@@ -153,10 +153,11 @@ function startEdit(main) {
   input.maxLength = 200;
   input.setAttribute('aria-label', 'Rinomina scheda');
   input.value = title;
+  const initialValue = input.value;
   const finish = (save, restoreFocus = false) => {
     if (editing !== finish) return;
     editing = null;
-    if (save && !state.clickThrough && input.value.trim() !== title) nav('tab-rename', { id, name: input.value });
+    if (save && !state.clickThrough && input.value !== initialValue) nav('tab-rename', { id, name: input.value });
     input.replaceWith(main);
     flushTabs();
     if (restoreFocus) tabStrip.querySelector(`[data-id="${id}"] .stab-main`)?.focus();
@@ -246,6 +247,7 @@ window.addEventListener('keydown', e => {
   if (drag && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishDrag(false); }
 }, true);
 window.addEventListener('resize', () => { if (drag) finishDrag(false); });
+window.addEventListener('blur', () => { if (drag) finishDrag(false); });
 
 // ---------- stato ----------
 function renderTabs({ tabs, activeId }) {

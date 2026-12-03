@@ -723,11 +723,22 @@ async function runTabsSmoke(delay, out) {
   const finishRename = (name, key) => twc.executeJavaScript(`(() => {
     const input = document.querySelector('.stab-edit');
     if (!input) return false;
-    input.value = ${JSON.stringify(name)};
+    ${name === undefined ? '' : `input.value = ${JSON.stringify(name)};`}
     ${key ? `input.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true }));` : 'input.blur();'}
     return !document.querySelector('.stab-edit');
   })()`);
   const name = 'Build Barb', pageTitle = 'Titolo automatico';
+  // Il campo a riga singola elimina il ritorno a capo già all'apertura dell'editor.
+  const longTitle = 'Titolo automatico molto lungo per la scheda\nsenza rinomina manuale';
+  first.webContents.emit('page-title-updated', {}, longTitle);
+  let renames = 0;
+  const countRename = (e, action) => { if (e.sender === twc && action === 'tab-rename') renames++; };
+  ipcMain.on('nav', countRename);
+  const confirmedUnchanged = await waitFor(() => renderedName(longTitle, false))
+    && await beginRename() && await finishRename(undefined, 'Enter');
+  await delay(100);
+  ipcMain.off('nav', countRename);
+  tabs.unchangedRename = confirmedUnchanged && renames === 0 && await renderedName(longTitle, false);
   const enteredName = await beginRename() && await finishRename(`  ${name}  `, 'Enter')
     && await waitFor(() => renderedName(name, true));
   first.webContents.emit('page-title-updated', {}, pageTitle);
@@ -825,7 +836,7 @@ async function runTabsSmoke(delay, out) {
     && await strip(true, 1) && await waitFor(() => closed.every(w => w.isDestroyed()));
   win.setBounds(bounds);
   return tabs.initial && tabs.duplicate && tabs.originalHidden && tabs.switched && tabs.compactMenu && tabs.newHome && tabs.cap && tabs.closed
-    && tabs.renamed && tabs.moved && tabs.persisted;
+    && tabs.unchangedRename && tabs.renamed && tabs.moved && tabs.persisted;
 }
 async function runSmoke(hotkeys) {
   const wc = content.webContents;

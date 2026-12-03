@@ -15,13 +15,21 @@ test('normalizeName removes controls, trims and limits Unicode code points', () 
   assert.equal(T.normalizeName(null), '');
 });
 
+test('normalizeName rejects a name made only of zero-width format characters', () => {
+  assert.equal(T.normalizeName('\u200B\u200B'), '');
+});
+
+test('normalizeName removes bidi format characters from visible text', () => {
+  assert.equal(T.normalizeName('a\u202Eb'), 'ab');
+});
+
 test('property: normalized names remain canonical', () => {
   fc.assert(fc.property(rawName, raw => {
     const name = T.normalizeName(raw);
     assert.equal(T.normalizeName(name), name);
     assert.equal(name.trim(), name);
     assert.ok([...name].length <= 40);
-    assert.doesNotMatch(name, /\p{Cc}/u);
+    assert.doesNotMatch(name, /[\p{Cc}\p{Cf}]/u);
   }), PBT);
 });
 

@@ -107,7 +107,7 @@ function toConfig(set) {
 /** @param {unknown} value */
 function normalizeName(value) {
   return typeof value === 'string'
-    ? [...value.replace(/\p{Cc}/gu, '').trim()].slice(0, MAX_NAME).join('').trim()
+    ? [...value.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, MAX_NAME).join('').trim()
     : '';
 }
 
