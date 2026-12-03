@@ -37,7 +37,9 @@ Scarica ed esegui il Setup della nuova versione. Non serve disinstallare la prec
 | Ctrl+Shift+T | Nuova scheda (Home) |
 | Ctrl+Shift+D | Duplica la scheda attiva |
 
-Puoi tenere aperte fino a sei schede. Usa `+` per aprire Home o Duplica per aprire la stessa pagina accanto all'originale, cercando di conservarne lo scroll. Sotto 640 px trovi i due comandi nel menu Tier list; sono disponibili anche nel tray. Con `restoreLastUrl` attivo, `tabs` conserva gli URL e `activeTab` l'indice selezionato (da zero).
+Le hotkey registrate sono globali: mentre l'overlay è in esecuzione, anche se nascosto, le stesse combinazioni non sono disponibili nelle altre app. Per esempio, `Ctrl+Shift+T` e `Ctrl+Shift+D` possono entrare in conflitto con le scorciatoie del browser. Per cambiarle, apri `config.json` dal tray, chiudi l'overlay, modifica `hotkey.tabNew` e `hotkey.tabDuplicate`, salva e riavvia.
+
+Puoi tenere aperte fino a sei schede. Usa `+` per aprire Home o Duplica per aprire la stessa pagina accanto all'originale, cercando di conservarne lo scroll. Sotto 640 px trovi i due comandi nel menu Tier list; sono disponibili anche nel tray. `tabs` (gli URL) e `activeTab` (l'indice selezionato, da zero) vengono sempre salvati, ma ripristinati all'avvio solo se `restoreLastUrl` è attivo.
 
 Il contatore AdBlock riguarda solo la scheda attiva. Cambiare AdBlock ricarica solo quella scheda: le altre riflettono il cambiamento al prossimo caricamento.
 
@@ -59,7 +61,7 @@ Percorso predefinito: `%APPDATA%\D4MaxrollOverlay\config.json` (usa «Apri confi
 - `gameWindowTitle` (`Diablo IV`): cerca prima il titolo esatto, poi una finestra visibile il cui titolo inizia con questo valore
 - `muteAudio` (true): disattiva l’audio delle pagine; modificabile anche dal tray
 - `snapToGame` (false): al mostrare, posiziona l'overlay sulla metà sinistra della finestra di Diablo IV
-- `hotkey`: accelerator Electron per ogni azione (`toggle`, `clickThrough`, `back`, `forward`, `home`, `scrollUp`, `scrollDown`, `opacityUp`, `opacityDown`)
+- `hotkey`: accelerator Electron per ogni azione (`toggle`, `clickThrough`, `back`, `forward`, `home`, `scrollUp`, `scrollDown`, `opacityUp`, `opacityDown`, `tabNext`, `tabPrev`, `tabNew`, `tabDuplicate`)
 
 Per modificare il file a mano, aprilo dal tray, chiudi l'app, salva il file e riavvia.
 

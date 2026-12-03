@@ -222,7 +222,9 @@ function registerHotkeys() {
     back: goBack, forward: goForward, home: goHome,
     scrollUp: () => scrollPage(-1), scrollDown: () => scrollPage(1),
     opacityUp: () => setOpacity(cfg.opacity + 0.1), opacityDown: () => setOpacity(cfg.opacity - 0.1),
-    tabNext: () => stepTab(1), tabPrev: () => stepTab(-1), tabNew: newTab, tabDuplicate: () => void duplicateTab(),
+    tabNext: () => stepTab(1), tabPrev: () => stepTab(-1),
+    tabNew: () => { if (!isVisible()) showOverlay(); newTab(); },
+    tabDuplicate: () => { if (!isVisible()) showOverlay(); void duplicateTab(); },
   };
   const result = {};
   for (const [name, fn] of Object.entries(actions)) {
@@ -373,7 +375,35 @@ function createTabView(tab) {
   return entry;
 }
 
-function applyTabSet(next, scrollY = 0) {
+function restoreDuplicateScroll(wc, url, scrollY) {
+  const expectedUrl = new URL(url).href;
+  let started = false;
+  function cleanup() {
+    wc.removeListener('did-start-navigation', onStart);
+    wc.removeListener('did-fail-load', onFail);
+    wc.removeListener('did-finish-load', onFinish);
+  }
+  function onStart(e) {
+    if (!e.isMainFrame || e.isSameDocument) return;
+    // The first navigation is the duplicate's own load; any later one cancels restoration.
+    if (started || e.url !== expectedUrl) cleanup();
+    started = true;
+  }
+  function onFail(_e, _code, _description, _url, isMainFrame) {
+    if (isMainFrame) cleanup();
+  }
+  function onFinish() {
+    cleanup();
+    if (wc.getURL() !== expectedUrl) return;
+    wc.executeJavaScript(`if (location.href === ${JSON.stringify(expectedUrl)}) window.scrollTo(0,${scrollY})`)
+      .catch(() => { /* Best effort: the document may have navigated or closed. */ });
+  }
+  wc.on('did-start-navigation', onStart);
+  wc.on('did-fail-load', onFail);
+  wc.once('did-finish-load', onFinish);
+}
+
+function applyTabSet(next, { scrollY = 0, focus = false } = {}) {
   if (!windowOpen() || next === tabSet) return;
   const previous = views.get(tabSet.activeId);
   const switched = tabSet.activeId !== next.activeId;
@@ -395,12 +425,13 @@ function applyTabSet(next, scrollY = 0) {
   cfg.lastUrl = tab.url;
   if (!existing) {
     const wc = content.webContents;
-    if (scrollY) wc.once('did-finish-load', () => { wc.executeJavaScript(`window.scrollTo(0,${scrollY})`).catch(() => {}); });
+    if (scrollY) restoreDuplicateScroll(wc, tab.url, scrollY);
     loadTabUrl(content, tab.url);
   }
+  if (focus && switched && isVisible() && !clickThrough) content.webContents.focus();
   save(); sendState(); refreshTray();
 }
-function newTab() { applyTabSet(TabSet.open(tabSet, HOME_URL)); }
+function newTab() { applyTabSet(TabSet.open(tabSet, HOME_URL), { focus: true }); }
 async function duplicateTab() {
   if (!windowOpen() || tabSet.tabs.length >= TabSet.MAX_TABS) return;
   const source = content, url = TabSet.activeTab(tabSet).url;
@@ -408,12 +439,14 @@ async function duplicateTab() {
   // executeJavaScript on a not-yet-navigated view can wait for its first load.
   const y = wc.getURL() ? await wc.executeJavaScript('window.scrollY').catch(() => 0) : 0;
   if (!windowOpen() || content !== source || TabSet.activeTab(tabSet).url !== url) return;
-  applyTabSet(TabSet.duplicate(tabSet), Number.isFinite(y) ? Math.max(0, Math.round(y)) : 0);
+  const scrollY = Number.isFinite(y) ? Math.max(0, Math.round(y)) : 0;
+  applyTabSet(TabSet.duplicate(tabSet), { scrollY, focus: true });
 }
 function closeTab(id) {
+  if (!windowOpen()) return;
   const next = TabSet.close(tabSet, id);
   if (next === tabSet) return;
-  applyTabSet(next);
+  applyTabSet(next, { focus: true });
   const entry = views.get(id);
   if (!entry) return;
   views.delete(id);
