@@ -131,7 +131,9 @@ function sendState() {
     url: wc.getURL(), title: wc.getTitle(), zoom: cfg.zoomFactor, opacity: cfg.opacity,
     clickThrough, clickThroughAvailable: clickThroughAvailable({ tray: !!tray, recoveryHotkey }), loading: wc.isLoading(),
     adblock: cfg.adblock, adblockStatus, blockedCount,
-    tabs: tabSet.tabs.map(t => ({ id: t.id, title: t.title || new URL(t.url).pathname.split('/').filter(Boolean).pop() || 'Nuova scheda' })),
+    tabs: tabSet.tabs.map(t => ({
+      id: t.id, title: TabSet.displayTitle(t) || new URL(t.url).pathname.split('/').filter(Boolean).pop() || 'Nuova scheda', renamed: !!t.name,
+    })),
     activeId: tabSet.activeId,
   });
 }
@@ -459,6 +461,12 @@ function activateTab(id) {
   if (content !== previous) content.webContents.focus();
 }
 function stepTab(d) { applyTabSet(d > 0 ? TabSet.next(tabSet) : TabSet.prev(tabSet)); }
+function commitTabs(next) {
+  if (!windowOpen() || next === tabSet) return;
+  tabSet = next;
+  save();
+  sendState();
+}
 
 function keyboardNav(e, input) {
     if (input.type !== 'keyDown' || !input.alt) return;
@@ -566,6 +574,8 @@ function setupIpc() {
       case 'tab-duplicate': void duplicateTab(); break;
       case 'tab-close': closeTab(command.id); break;
       case 'tab-activate': activateTab(command.id); break;
+      case 'tab-rename': if (!clickThrough) commitTabs(TabSet.rename(tabSet, command.id, command.name)); break;
+      case 'tab-move': commitTabs(TabSet.move(tabSet, command.id, command.toIndex)); break;
       case 'hide': hideOverlay(); break;
       case 'quit': app.quit(); break;
     }
@@ -669,6 +679,7 @@ async function runUiShots(delay, out) {
 async function runTabsSmoke(delay, out) {
   const first = content, firstId = tabSet.activeId, twc = toolbar.webContents;
   const tabs = out.tabs = {};
+  twc.on('console-message', e => { if (e.level === 'error') console.error('SMOKE toolbar:', e.message, e.lineNumber); });
   const bounds = win.getBounds();
   const wide = () => win.setSize(Math.max(720, bounds.width), bounds.height);
   const click = selector => twc.executeJavaScript(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -702,6 +713,84 @@ async function runTabsSmoke(delay, out) {
     && !dup.getVisible() && await wc.executeJavaScript('document.visibilityState') === 'hidden'
     && saved.tabs.length === 2 && saved.activeTab === 0;
 
+  const firstMain = JSON.stringify(tabButton(firstId, 'main'));
+  const renderedName = (title, renamed) => twc.executeJavaScript(`(() => {
+    const main = document.querySelector(${firstMain});
+    return main?.textContent === ${JSON.stringify(title)} && main.parentElement.classList.contains('renamed') === ${renamed};
+  })()`);
+  const beginRename = () => twc.executeJavaScript(`document.querySelector(${firstMain}).dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); !!document.querySelector('.stab-edit')`);
+  const finishRename = (name, key) => twc.executeJavaScript(`(() => {
+    const input = document.querySelector('.stab-edit');
+    if (!input) return false;
+    input.value = ${JSON.stringify(name)};
+    ${key ? `input.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true }));` : 'input.blur();'}
+    return !document.querySelector('.stab-edit');
+  })()`);
+  const name = 'Build Barb', pageTitle = 'Titolo automatico';
+  const enteredName = await beginRename() && await finishRename(`  ${name}  `, 'Enter')
+    && await waitFor(() => renderedName(name, true));
+  first.webContents.emit('page-title-updated', {}, pageTitle);
+  const keptName = await renderedName(name, true);
+  const reset = await beginRename() && await finishRename('', 'Enter') && await waitFor(() => renderedName(pageTitle, false));
+  const openedEdit = await beginRename();
+  sendState();
+  const cancelled = openedEdit && await finishRename('Scartato', 'Escape') && await renderedName(pageTitle, false);
+  await click('#ct');
+  const ctBlocked = await waitFor(() => clickThrough) && !await beginRename();
+  await twc.executeJavaScript(`window.overlay.nav('tab-rename', { id: ${firstId}, name: 'Bloccato' })`);
+  await click('#ct');
+  const ctGuard = await waitFor(() => !clickThrough) && TabSet.activeTab(tabSet).name === '';
+  twc.focus();
+  const savedOnBlur = await beginRename() && await finishRename(name) && await waitFor(() => renderedName(name, true));
+  tabs.renamed = enteredName && keptName && reset && cancelled && ctBlocked && ctGuard && savedOnBlur;
+  if (!tabs.renamed) console.error('SMOKE rename', { enteredName, keptName, reset, cancelled, ctBlocked, ctGuard, savedOnBlur });
+
+  const domOrder = ids => twc.executeJavaScript(`JSON.stringify([...document.querySelectorAll('#tabstrip .stab')].map(tab => +tab.dataset.id)) === '${JSON.stringify(ids)}'`);
+  const pointer = (selector, type, x) => twc.executeJavaScript(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(
+    new PointerEvent(${JSON.stringify(type)}, { bubbles: true, pointerId: 7, button: 0, clientX: ${x} }))`);
+  const indicator = () => twc.executeJavaScript("document.getElementById('tab-drop')?.hidden === false");
+  const dragSource = tabButton(dupId, 'main');
+  const dragX = await twc.executeJavaScript(`document.querySelector(${JSON.stringify(dragSource)}).getBoundingClientRect().left + 20`);
+  let moves = 0;
+  const countMove = (e, action) => { if (e.sender === twc && action === 'tab-move') moves++; };
+  ipcMain.on('nav', countMove);
+  await pointer(tabButton(dupId, 'x'), 'pointerdown', dragX);
+  await pointer('#tabstrip', 'pointermove', dragX - 100);
+  const ignoredClose = !await indicator();
+  await pointer('#tabstrip', 'pointerup', dragX - 100);
+  await pointer(dragSource, 'pointerdown', dragX);
+  await pointer('#tabstrip', 'pointermove', dragX - 5);
+  const belowThreshold = !await indicator();
+  await pointer('#tabstrip', 'pointerup', dragX - 5);
+  const pointerClick = selector => twc.executeJavaScript(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(
+    new MouseEvent('click', { bubbles: true, detail: 1 }))`);
+  await pointerClick(dragSource);
+  const clickActivated = await waitFor(() => content === dup);
+  await click(tabButton(firstId, 'main'));
+  const backToFirst = await waitFor(() => content === first);
+  await pointer(dragSource, 'pointerdown', dragX);
+  await pointer('#tabstrip', 'pointermove', dragX - 100);
+  sendState();
+  const duringDrag = await indicator() && await domOrder([firstId, dupId]) && tabSet.tabs[0].id === firstId;
+  await pointer('#tabstrip', 'pointercancel', dragX - 100);
+  const cancelledDrag = !await indicator() && await domOrder([firstId, dupId]);
+  await pointer(dragSource, 'pointerdown', dragX);
+  await pointer('#tabstrip', 'pointermove', dragX - 150);
+  const noMoveBeforeDrop = await indicator() && moves === 0;
+  await pointer('#tabstrip', 'pointerup', dragX - 150);
+  await pointerClick(dragSource);
+  const reordered = await waitFor(() => domOrder([dupId, firstId]));
+  ipcMain.off('nav', countMove);
+  tabs.moved = ignoredClose && belowThreshold && clickActivated && backToFirst && duringDrag && cancelledDrag
+    && noMoveBeforeDrop && moves === 1 && reordered && tabSet.tabs[1].id === firstId
+    && tabSet.activeId === firstId && content === first && views.size === 2 && views.get(dupId)?.view === dup;
+  if (!tabs.moved) console.error('SMOKE drag', { ignoredClose, belowThreshold, clickActivated, duringDrag, cancelledDrag, moves, reordered });
+  const ordered = TabSet.toConfig(tabSet);
+  const restored = TabSet.fromConfig(ordered, HOME_URL);
+  tabs.persisted = ordered.activeTab === 1 && ordered.tabNames[0] === '' && ordered.tabNames[1] === name
+    && JSON.stringify(TabSet.toConfig(restored)) === JSON.stringify(ordered);
+
   win.setSize(480, 640);
   await delay(450);
   const dir = path.join(app.isPackaged ? path.dirname(process.execPath) : path.join(__dirname, '..'), 'smoke');
@@ -709,6 +798,10 @@ async function runTabsSmoke(delay, out) {
   const file = path.join(dir, 'ui-tabs-480.png');
   fs.writeFileSync(file, (await twc.capturePage()).toPNG());
   out.uiShots = [file];
+  // Restore the original order before the existing close checks.
+  await twc.executeJavaScript(`window.overlay.nav('tab-move', { id: ${firstId}, toIndex: 0 });
+    window.overlay.nav('tab-rename', { id: ${firstId}, name: '' })`);
+  await waitFor(() => domOrder([firstId, dupId]));
   await click('#quick-menu');
   tabs.compactMenu = await waitFor(() => twc.executeJavaScript(
     "!document.getElementById('menu').hidden && ['menu-tab-new','menu-tab-duplicate'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight; })"));
@@ -731,7 +824,8 @@ async function runTabsSmoke(delay, out) {
   tabs.closed = content === first && views.size === 1 && first.getBounds().y === TOOLBAR_H
     && await strip(true, 1) && await waitFor(() => closed.every(w => w.isDestroyed()));
   win.setBounds(bounds);
-  return tabs.initial && tabs.duplicate && tabs.originalHidden && tabs.switched && tabs.compactMenu && tabs.newHome && tabs.cap && tabs.closed;
+  return tabs.initial && tabs.duplicate && tabs.originalHidden && tabs.switched && tabs.compactMenu && tabs.newHome && tabs.cap && tabs.closed
+    && tabs.renamed && tabs.moved && tabs.persisted;
 }
 async function runSmoke(hotkeys) {
   const wc = content.webContents;

@@ -8,7 +8,32 @@ const { isHttpUrl } = require('../src/domain/web-url');
 const noPayloadActions = ['back', 'forward', 'home', 'reload', 'stop', 'zoom-in', 'zoom-out',
   'zoom-reset', 'click-through', 'adblock', 'hide', 'quit'];
 const tabActions = ['tab-new', 'tab-duplicate', 'tab-close', 'tab-activate'];
-const navActions = new Set([...noPayloadActions, 'go', 'opacity', ...tabActions]);
+const navActions = new Set([...noPayloadActions, 'go', 'opacity', ...tabActions, 'tab-rename', 'tab-move']);
+
+test('tab-rename accepts raw names up to 200 code units and ignores extra fields', () => {
+  for (const name of ['', '  Build  ', 'a'.repeat(60), '😀'.repeat(100)]) {
+    assert.deepEqual(decodeNavCommand('tab-rename', { id: 3, name, extra: true }), { type: 'tab-rename', id: 3, name });
+  }
+  for (const name of [null, 1, [], undefined, 'a'.repeat(201)]) assert.equal(decodeNavCommand('tab-rename', { id: 3, name }), null);
+});
+
+test('tab-move requires a final index within the tab limit', () => {
+  for (const toIndex of [0, 5]) {
+    assert.deepEqual(decodeNavCommand('tab-move', { id: 3, toIndex, extra: true }), { type: 'tab-move', id: 3, toIndex });
+  }
+  for (const toIndex of [-1, 1.5, NaN, '2', 6, Number.MAX_SAFE_INTEGER + 1, undefined]) {
+    assert.equal(decodeNavCommand('tab-move', { id: 3, toIndex }), null);
+  }
+});
+
+test('tab editing commands require an object with a positive safe identifier', () => {
+  for (const action of ['tab-rename', 'tab-move']) {
+    for (const arg of ['3', 3, null, [], undefined]) assert.equal(decodeNavCommand(action, arg), null);
+    for (const id of [0, -1, 1.5, '3', null, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.equal(decodeNavCommand(action, { id, name: '', toIndex: 0 }), null);
+    }
+  }
+});
 
 test('tab commands without payload ignore it; close and activate require positive safe integers', () => {
   for (const action of tabActions.slice(0, 2)) {

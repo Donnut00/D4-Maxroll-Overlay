@@ -41,6 +41,8 @@ Le hotkey registrate sono globali: mentre l'overlay è in esecuzione, anche se n
 
 Puoi tenere aperte fino a sei schede. Usa `+` per aprire Home o Duplica per aprire la stessa pagina accanto all'originale, cercando di conservarne lo scroll. Sotto 640 px trovi i due comandi nel menu Tier list; sono disponibili anche nel tray. `tabs` (gli URL) e `activeTab` (l'indice selezionato, da zero) vengono sempre salvati, ma ripristinati all'avvio solo se `restoreLastUrl` è attivo.
 
+**Rinomina:** fai clic destro sul titolo di una scheda. Premi Invio o esci dal campo per salvare, Esc per annullare. Lascia il campo vuoto per tornare al titolo automatico. **Riordina:** trascina il titolo e rilascia dove compare l’indicatore. Il nome personalizzato (`tabNames`) e l’ordine vengono salvati con la sessione. Queste azioni non sono disponibili in modalità click-through.
+
 Il contatore AdBlock riguarda solo la scheda attiva. Cambiare AdBlock ricarica solo quella scheda: le altre riflettono il cambiamento al prossimo caricamento.
 
 Altro: pulsanti laterali del mouse = indietro/avanti, Alt+←/→, Ctrl+rotella sul contenuto = zoom (salvato). Se la finestra è stretta, le cinque tier list sono nel menu **Tier**.
