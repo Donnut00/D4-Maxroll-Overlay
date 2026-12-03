@@ -49,7 +49,7 @@ AdBlock è attivo di default. Usa Ghostery con le liste complete (EasyList, Easy
 Le liste sono salvate in `adblock-full.bin` nella cartella dati dell'app. Vengono aggiornate all'avvio o alla riattivazione se la cache ha più di 24 ore; offline si usa l’ultima cache valida e si attende almeno un’ora prima di riprovare al riavvio. La finestra, le hotkey e il tray sono disponibili subito; la prima pagina aspetta l’esito di AdBlock. Il primo download richiede accesso a GitHub: senza rete e senza una cache valida, la toolbar segnala che il filtro non è disponibile ma non cancella la preferenza.
 
 ## Tray
-Menu: Mostra/Nascondi, Click-through, AdBlock, Tier list (Endgame, Bossing, Leveling, Push, Speedfarm), Dimensione (1/3, 1/2, 2/3 della larghezza utile del monitor corrente, altezza piena e ancoraggio a destra), Disattiva audio (attivo di default), Reset posizione, Apri config, Esci. Doppio click = mostra/nascondi. Se una hotkey non si registra (per esempio se è già usata), lo trovi nel tooltip. Se Ctrl+Shift+N non risponde, disattiva Click-through dal tray. Per ridimensionare a mano, trascina la maniglia visibile in basso a destra. La posizione predefinita e «Reset posizione» usano il monitor del gioco, oppure quello del cursore se il gioco non è rilevabile.
+Menu: Mostra/Nascondi, Click-through, AdBlock, Tier list (Endgame, Bossing, Leveling, Push, Speedfarm), Dimensione (1/3, 1/2, 2/3 della larghezza utile del monitor corrente, altezza piena e ancoraggio a sinistra), Disattiva audio (attivo di default), Reset posizione, Apri config, Esci. Doppio click = mostra/nascondi. Se una hotkey non si registra (per esempio se è già usata), lo trovi nel tooltip. Se Ctrl+Shift+N non risponde, disattiva Click-through dal tray. Per ridimensionare a mano, trascina la maniglia visibile in basso a destra. La posizione predefinita e «Reset posizione» usano il monitor del gioco, oppure quello del cursore se il gioco non è rilevabile.
 
 ## config.json
 Percorso predefinito: `%APPDATA%\D4MaxrollOverlay\config.json` (usa «Apri config» dal tray per verificare).
@@ -58,7 +58,7 @@ Percorso predefinito: `%APPDATA%\D4MaxrollOverlay\config.json` (usa «Apri confi
 - `adblock` (true): preferenza modificabile anche a runtime dalla toolbar e dal tray
 - `gameWindowTitle` (`Diablo IV`): cerca prima il titolo esatto, poi una finestra visibile il cui titolo inizia con questo valore
 - `muteAudio` (true): disattiva l’audio delle pagine; modificabile anche dal tray
-- `snapToGame` (false): al mostrare, posiziona l'overlay sulla metà destra della finestra di Diablo IV
+- `snapToGame` (false): al mostrare, posiziona l'overlay sulla metà sinistra della finestra di Diablo IV
 - `hotkey`: accelerator Electron per ogni azione (`toggle`, `clickThrough`, `back`, `forward`, `home`, `scrollUp`, `scrollDown`, `opacityUp`, `opacityDown`)
 
 Per modificare il file a mano, aprilo dal tray, chiudi l'app, salva il file e riavvia.

@@ -21,23 +21,23 @@ function clampBounds(b, w) {
 }
 
 /**
- * main.js:174-177 (rightPreset, usato da setSizePreset:282-284 e defaultBounds:178-182)
+ * Preset di dimensione ancorato al bordo sinistro dell'area utile.
  * @param {Bounds} wa workArea
  * @param {number} fraction
  * @returns {Bounds}
  */
-function rightPreset(wa, fraction) {
+function leftPreset(wa, fraction) {
   const width = Math.max(MIN_WIDTH, Math.ceil(wa.width * fraction));
-  return clampBounds({ x: wa.x + wa.width - width, y: wa.y, width, height: wa.height }, wa);
+  return clampBounds({ x: wa.x, y: wa.y, width, height: wa.height }, wa);
 }
 
 /**
- * main.js:178-182: metà destra della workArea del display scelto dall'adattatore.
+ * main.js:178-182: metà sinistra della workArea del display scelto dall'adattatore.
  * @param {Bounds} workArea
  * @returns {Bounds}
  */
 function defaultBoundsFor(workArea) {
-  return rightPreset(workArea, 1 / 2);
+  return leftPreset(workArea, 1 / 2);
 }
 
 /**
@@ -57,14 +57,13 @@ function fitBounds(b, workAreaFor, defaultWorkArea) {
 }
 
 /**
- * main.js:155-160: rect (prima di fitBounds) per agganciarsi alla metà destra del gioco.
+ * main.js:155-160: rect (prima di fitBounds) per agganciarsi alla metà sinistra del gioco.
  * @param {Bounds} game
  * @returns {Bounds}
  */
 function snapRect(game) {
   const width = Math.round(game.width);
-  const half = Math.floor(width / 2);
-  return { ...game, x: Math.round(game.x) + half, y: Math.round(game.y), width: width - half, height: Math.round(game.height) };
+  return { ...game, x: Math.round(game.x), y: Math.round(game.y), width: Math.ceil(width / 2), height: Math.round(game.height) };
 }
 
 /**
@@ -82,4 +81,4 @@ function resizeGripBounds(drag, now) {
   return clampBounds({ ...bounds, width, height }, area);
 }
 
-module.exports = { MIN_WIDTH, MIN_HEIGHT, clampBounds, rightPreset, defaultBoundsFor, fitBounds, snapRect, resizeGripBounds };
+module.exports = { MIN_WIDTH, MIN_HEIGHT, clampBounds, leftPreset, defaultBoundsFor, fitBounds, snapRect, resizeGripBounds };

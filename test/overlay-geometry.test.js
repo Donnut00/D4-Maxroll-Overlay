@@ -53,8 +53,8 @@ test('clampBounds: NaN si propaga (comportamento attuale, sospetto)', () => {
   assert.equal(r.height, 500);
 });
 
-test('fitBounds: input non validi -> default (metà destra dell\'area di default)', () => {
-  const expected = R(960, 0, 960, 1040);
+test('fitBounds: input non validi -> default (metà sinistra dell\'area di default)', () => {
+  const expected = R(0, 0, 960, 1040);
   /** @param {unknown} b */
   const fit = b => g.fitBounds(b, () => { throw new Error('non deve interrogare il display'); }, () => WA);
   for (const b of [null, undefined, 0, 'x', {}, R(10.5, 0, 600, 500), R(0, 0.5, 600, 500), R(0, 0, 600.5, 500),
@@ -73,12 +73,12 @@ test('fitBounds: ±1.000.000 sono ammessi', () => {
 
 test('fitBounds: schermo scollegato -> default sul display di default', () => {
   const other = R(0, 0, 1280, 720);
-  assert.deepEqual(g.fitBounds(R(3000, 100, 800, 600), () => WA, () => other), R(640, 0, 640, 720));
+  assert.deepEqual(g.fitBounds(R(3000, 100, 800, 600), () => WA, () => other), R(0, 0, 640, 720));
 });
 
 test('fitBounds: contatto solo sul bordo = fuori; 1px dentro = clamp', () => {
   const fit = (/** @type {Bounds} */ b) => g.fitBounds(b, () => WA, () => WA);
-  const dflt = R(960, 0, 960, 1040);
+  const dflt = R(0, 0, 960, 1040);
   assert.deepEqual(fit(R(1920, 0, 600, 500)), dflt, 'a destra');
   assert.deepEqual(fit(R(-600, 0, 600, 500)), dflt, 'a sinistra');
   assert.deepEqual(fit(R(0, 1040, 600, 500)), dflt, 'sotto');
@@ -103,38 +103,43 @@ test('fitBounds: default non interrogato se il salvato è valido', () => {
   g.fitBounds(R(10, 10, 600, 500), () => WA, () => { throw new Error('no'); });
 });
 
-test('defaultBoundsFor / rightPreset: ceil, ancoraggio a destra, altezza piena', () => {
-  assert.deepEqual(g.defaultBoundsFor(WA), R(960, 0, 960, 1040));
-  assert.deepEqual(g.defaultBoundsFor(R(0, 0, 1921, 1040)), R(960, 0, 961, 1040), 'larghezza dispari: ceil');
-  assert.deepEqual(g.defaultBoundsFor(R(0, 0, 800, 600)), R(320, 0, 480, 600), 'minimo 480');
-  assert.deepEqual(g.defaultBoundsFor(R(0, 0, 800, 300)), R(320, 0, 480, 400), 'altezza sotto minimo: overflow');
-  assert.deepEqual(g.rightPreset(R(0, 0, 1000, 1000), 2 / 3), R(333, 0, 667, 1000));
-  assert.deepEqual(g.rightPreset(R(0, 0, 1921, 1040), 0.75), R(480, 0, 1441, 1040));
-  assert.deepEqual(g.rightPreset(R(0, 0, 1000, 1000), 0.6), R(400, 0, 600, 1000));
-  assert.deepEqual(g.rightPreset(WA, 1), R(0, 0, 1920, 1040));
-  assert.deepEqual(g.rightPreset(WA, 0), R(1440, 0, 480, 1040));
-  assert.deepEqual(g.rightPreset(WA, 2), R(0, 0, 1920, 1040), 'frazione > 1 clampata');
-  assert.deepEqual(g.rightPreset(WA, -1), R(1440, 0, 480, 1040), 'frazione negativa -> minimo');
-  assert.deepEqual(g.rightPreset(R(-1920, -200, 1920, 1080), 0.5), R(-960, -200, 960, 1080));
-  assert.deepEqual(g.rightPreset(R(0, 0, 1366.5, 728.5), 0.5), R(682.5, 0, 684, 728.5), 'area non intera');
-  const nan = g.rightPreset(WA, NaN);
+test('defaultBoundsFor: metà sinistra, ceil, altezza piena', () => {
+  assert.deepEqual(g.defaultBoundsFor(WA), R(0, 0, 960, 1040));
+  assert.deepEqual(g.defaultBoundsFor(R(-1921, -200, 1921, 1040)), R(-1921, -200, 961, 1040), 'larghezza dispari: ceil');
+  assert.deepEqual(g.defaultBoundsFor(R(0, 0, 800, 600)), R(0, 0, 480, 600), 'minimo 480');
+  assert.deepEqual(g.defaultBoundsFor(R(0, 0, 800, 300)), R(0, 0, 480, 400), 'altezza sotto minimo: overflow');
+});
+
+test('preset: ceil, ancoraggio a sinistra, altezza piena', () => {
+  const offset = R(-1921, -200, 1921, 1080);
+  assert.deepEqual(g.leftPreset(offset, 1 / 3), R(-1921, -200, 641, 1080));
+  assert.deepEqual(g.leftPreset(offset, 1 / 2), R(-1921, -200, 961, 1080));
+  assert.deepEqual(g.leftPreset(offset, 2 / 3), R(-1921, -200, 1281, 1080));
+  assert.deepEqual(g.leftPreset(R(0, 0, 1921, 1040), 0.75), R(0, 0, 1441, 1040));
+  assert.deepEqual(g.leftPreset(R(0, 0, 1000, 1000), 0.6), R(0, 0, 600, 1000));
+  assert.deepEqual(g.leftPreset(WA, 1), R(0, 0, 1920, 1040));
+  assert.deepEqual(g.leftPreset(WA, 0), R(0, 0, 480, 1040));
+  assert.deepEqual(g.leftPreset(WA, 2), R(0, 0, 1920, 1040), 'frazione > 1 clampata');
+  assert.deepEqual(g.leftPreset(WA, -1), R(0, 0, 480, 1040), 'frazione negativa -> minimo');
+  assert.deepEqual(g.leftPreset(R(0, 0, 1366.5, 728.5), 0.5), R(0, 0, 684, 728.5), 'area non intera');
+  const nan = g.leftPreset(WA, NaN);
   assert.ok(Number.isNaN(nan.width) && Number.isNaN(nan.x), 'frazione NaN si propaga (sospetto)');
 });
 
-test('snapRect: metà destra del gioco, larghezza dispari/frazionaria', () => {
-  assert.deepEqual(g.snapRect(R(100, 50, 1921, 1080)), R(1060, 50, 961, 1080));
-  assert.deepEqual(g.snapRect(R(0, 0, 1000, 500)), R(500, 0, 500, 500));
-  assert.deepEqual(g.snapRect(R(-1920, 0, 1001, 500)), R(-1420, 0, 501, 500));
-  assert.deepEqual(g.snapRect(R(0, 0, 1000.5, 500)), R(500, 0, 501, 500), 'arrotonda prima di calcolare la metà');
+test('snapRect: metà sinistra del gioco, larghezza dispari/frazionaria', () => {
+  assert.deepEqual(g.snapRect(R(100, 50, 1921, 1080)), R(100, 50, 961, 1080));
+  assert.deepEqual(g.snapRect(R(0, 0, 1000, 500)), R(0, 0, 500, 500));
+  assert.deepEqual(g.snapRect(R(-1920, 0, 1001, 500)), R(-1920, 0, 501, 500));
+  assert.deepEqual(g.snapRect(R(0, 0, 1000.4, 500)), R(0, 0, 500, 500), 'arrotonda prima di calcolare la metà');
   assert.deepEqual(g.snapRect(/** @type {Bounds} */ ({ ...R(0, 0, 1, 1), extra: 7 })), { ...R(0, 0, 1, 1), x: 0, width: 1, extra: 7 }, 'chiavi extra conservate');
 });
 
 test('snapToGame (snapRect + fitBounds)', () => {
   const snap = (/** @type {Bounds} */ game, /** @type {Bounds} */ wa) => g.fitBounds(g.snapRect(game), () => wa, () => WA);
-  assert.deepEqual(snap(R(0, 0, 1921, 1080), WA), R(959, 0, 961, 1040), 'clamp ad area; metà dispari');
-  assert.deepEqual(snap(R(1920, 0, 1280, 720), R(1920, 0, 1280, 720)), R(2560, 0, 640, 720), 'secondo monitor');
-  assert.deepEqual(snap(R(0, 0, 801, 600), WA), R(400, 0, 480, 600), 'minimo 480 oltre la metà');
-  assert.deepEqual(snap(R(40.6, 20.4, 1501.6, 800.6), WA), R(792, 20, 751, 801), 'DIP frazionari: metà destra del gioco, non default');
+  assert.deepEqual(snap(R(0, 0, 1921, 1080), WA), R(0, 0, 961, 1040), 'clamp ad area; metà dispari');
+  assert.deepEqual(snap(R(1920, 0, 1280, 720), R(1920, 0, 1280, 720)), R(1920, 0, 640, 720), 'secondo monitor');
+  assert.deepEqual(snap(R(0, 0, 801, 600), WA), R(0, 0, 480, 600), 'minimo 480 oltre la metà');
+  assert.deepEqual(snap(R(40.6, 20.4, 1501.6, 800.6), WA), R(41, 20, 751, 801), 'DIP frazionari: metà sinistra del gioco, non default');
 });
 
 test('resizeGripBounds: delta cursore, minimi, limite area', () => {

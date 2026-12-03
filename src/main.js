@@ -9,7 +9,7 @@ const { canReuseEngine } = require('./domain/adblock-cache-policy');
 const TabSet = require('./domain/tab-set');
 const { isHttpUrl } = require('./domain/web-url');
 const { HOME_URL, bounded, parseConfigText, normalizeConfig, chooseStartUrl } = require('./domain/overlay-config');
-const { MIN_WIDTH, MIN_HEIGHT, rightPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
+const { MIN_WIDTH, MIN_HEIGHT, leftPreset, defaultBoundsFor, fitBounds: geometryFitBounds, snapRect, resizeGripBounds } = require('./domain/overlay-geometry');
 const { decodeNavCommand, decodePanelCommand, decodeResizeCommand } = require('./domain/ipc-command');
 const { shouldRetryFocus } = require('./domain/game-window-match');
 const {
@@ -207,7 +207,7 @@ function scrollPage(dir) {
 function applyBounds(bounds) { win.setBounds(bounds); cfg.bounds = win.getBounds(); save(); }
 function resetPosition() { applyBounds(defaultBounds()); }
 function setSizePreset(fraction) {
-  applyBounds(rightPreset(screen.getDisplayMatching(win.getBounds()).workArea, fraction));
+  applyBounds(leftPreset(screen.getDisplayMatching(win.getBounds()).workArea, fraction));
 }
 function moveResizeGrip() {
   const next = resizeGripBounds(resizeDrag, screen.getCursorScreenPoint());
